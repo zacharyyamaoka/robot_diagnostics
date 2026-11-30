@@ -14,3 +14,12 @@ github = "https://github.com/zacharyyamaoka/robot_diagnostics"
 pypi = "https://pypi.org/project/robot-diagnostics/"
 
 # robot_msgs reaches it only through the [stock] extra's private _robot_metrics adapter.
+
+# Where this package's black boxes sit in a robot (the Black boxes page on robotsdk.dev). `place` is one of robot_sdk's
+# places (tools/sdk_graph/places.py there); `symbol` is the public module, class or function that is the box.
+# Checked against the code by the same `python -m tools.sdk_graph check`.
+
+[[boxes]]
+place = "mind.controllers"
+name = "Collision detection (the per-tick monitor of a joint trajectory controller)"
+symbol = "robot_diagnostics.stock.jtc.JtcMonitor"
