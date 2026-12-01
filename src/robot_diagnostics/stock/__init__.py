@@ -17,6 +17,7 @@ from .camera import (DepthPlaneConfig, MarkerDriftConfig, ReprojectionConfig, Sh
 from .characteristic import AllanConfig, HysteresisConfig, allan_variance, hysteresis_loop
 from .coverage import CoverageConfig, coverage
 from .boot import BootContinuityConfig, boot_continuity
+from .homing import HomingRepeatabilityConfig, homing_repeatability
 from .events import EventIntervalConfig, ShareConfig, StalenessConfig, event_interval, share, staleness
 from .feedback import FeedbackShareConfig, feedback_share
 from .fidelity import (FidelityRatioConfig, FloorConfig, ModelErrorConfig, MoveHoldSplitConfig, RestOffsetConfig, SplitFidelityConfig,
@@ -107,6 +108,10 @@ STOCK = [
     Spec("stock.boot_continuity", boot_continuity, BootContinuityConfig, "board kept power", "health", "health", "threshold_band",
          "scalar", "ms", consumers=("robotdx",), summary="a board's uptime counter vs host elapsed time since the remembered read: "
          "same boot, rebooted, a different board (uuid) or unknown (no record, no counter, a wrap); decides re-homing"),
+    # ---- homing repeatability (2026-12-01): did this homing land where the earlier ones did (re-check hand-eye?) ----
+    Spec("stock.homing_repeatability", homing_repeatability, HomingRepeatabilityConfig, "homing repeatability", "repeatability", "health",
+         "kpi_trend", "series", "deg", consumers=("robotdx",), summary="each joint's reading at its homing reference vs the median "
+         "of its last 5 homings (frames wrapped by the encoder's power-cycle period); a stop-span change blames a stop, not a slip"),
 ]
 
 # WHY its own list: the JTC diagnostics are one monitor (jtc.py) asked five questions, not five primitives

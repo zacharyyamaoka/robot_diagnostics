@@ -139,6 +139,11 @@ PRIMITIVES = {p.name: p for p in [
               "a board's uptime counter vs the host time elapsed since the remembered read: same boot, rebooted, other board, unknown",
               "two boot stamps (board id, uptime ms, host clocks)", "abs_ms 20, drift_ppm 10000 (measured on a moteus r4.11: +663..+789 ppm, 1 ms quantum; HSI worst case 1 %)",
               "moteus MILLISECOND_COUNTER 0x070 + UUID1-4 0x150-0x153 (moteus protocol.py)"),
+    Primitive("stock.homing_repeatability", "repeatability", "kpi_trend", "series", True,
+              "each joint's encoder reading at its homing reference vs the median of its last 5 homings; shift from the previous one; stop-span change",
+              "homing-stamp/1 history + this homing (stock.homing.HomingLog, adapters.bam_homed)",
+              "fail 0.1 deg, warn 0.05 (homing_agent's per-joint accuracy gate); BAM FB: the S4 stop allocations (3.6 / 10 mrad)",
+              "ISO 9283 pose repeatability (RP) applied to the homing reference; Zach 2026-12-01"),
 ]}
 
 
