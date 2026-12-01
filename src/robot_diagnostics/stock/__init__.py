@@ -16,6 +16,7 @@ from .camera import (DepthPlaneConfig, MarkerDriftConfig, ReprojectionConfig, Sh
                      reprojection_error)
 from .characteristic import AllanConfig, HysteresisConfig, allan_variance, hysteresis_loop
 from .coverage import CoverageConfig, coverage
+from .boot import BootContinuityConfig, boot_continuity
 from .events import EventIntervalConfig, ShareConfig, StalenessConfig, event_interval, share, staleness
 from .feedback import FeedbackShareConfig, feedback_share
 from .fidelity import (FidelityRatioConfig, FloorConfig, ModelErrorConfig, MoveHoldSplitConfig, RestOffsetConfig, SplitFidelityConfig,
@@ -102,6 +103,10 @@ STOCK = [
          consumers=("sim2real",), summary="T2 split: moves / floor's moving part and |hold offset| / floor's hold part, each <= 1.5"),
     Spec("stock.spectral_angle", spectral_angle, SpectralAngleConfig, "spectral angle", "truthfulness", "driver", "distribution", "series", "rad",
          summary="spectral angle mapper (Kruse 1993) between measured and reference spectra per material"),
+    # ---- boot continuity (2026-11-30): did a board keep power since it was last read (homed state still holds?) ----
+    Spec("stock.boot_continuity", boot_continuity, BootContinuityConfig, "board kept power", "health", "health", "threshold_band",
+         "scalar", "ms", consumers=("robotdx",), summary="a board's uptime counter vs host elapsed time since the remembered read: "
+         "same boot, rebooted, a different board (uuid) or unknown (no record, no counter, a wrap); decides re-homing"),
 ]
 
 # WHY its own list: the JTC diagnostics are one monitor (jtc.py) asked five questions, not five primitives

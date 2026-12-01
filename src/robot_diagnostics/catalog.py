@@ -135,6 +135,10 @@ PRIMITIVES = {p.name: p for p in [
               "Events + operating-time intervals", "event codes, min_events", "MTBF / MTTF (reliability); medkit fault history"),
     Primitive("stock.staleness", "health", "level_history", "series", True, "age of each gate's newest evidence vs its validity window",
               "Results with stamps", "valid_for per gate (24 h comms, 7 d motion)", "IEC 61508 proof-test interval; OBD readiness; Rollups note P3"),
+    Primitive("stock.boot_continuity", "health", "threshold_band", "scalar", True,
+              "a board's uptime counter vs the host time elapsed since the remembered read: same boot, rebooted, other board, unknown",
+              "two boot stamps (board id, uptime ms, host clocks)", "abs_ms 20, drift_ppm 10000 (measured on a moteus r4.11: +663..+789 ppm, 1 ms quantum; HSI worst case 1 %)",
+              "moteus MILLISECOND_COUNTER 0x070 + UUID1-4 0x150-0x153 (moteus protocol.py)"),
 ]}
 
 
