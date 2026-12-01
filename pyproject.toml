@@ -33,7 +33,9 @@ dependencies = []
 # WHY `stock`, not `diagnostics` (the extra's name inside io-diagnostics until 2026-11-23): `robot-diagnostics[diagnostics]` says
 # nothing; this extra is what the stock checks compute with. Pillow decodes JPEG camera frames; robot-metrics and sim2real hold the
 # formulas the servo checks share (a diagnostic = a metric + a threshold).
-stock = ["numpy>=1.26", "Pillow>=10", "robot-metrics>=0.1.0", "sim2real>=0.1.0"]
+# robot-msgs: _robot_metrics.py builds JointTrajectory / Trajectory from it (it came only through robot-metrics before;
+# robot_sdk's linter rule lazy-deps-declared, 2026-11-30: an import the code makes is declared where pip can see it).
+stock = ["numpy>=1.26", "Pillow>=10", "robot-msgs>=0.3.0", "robot-metrics>=0.1.0", "sim2real>=0.1.0"]
 test = ["pytest>=8", "numpy>=1.26"]
 
 [project.urls]
