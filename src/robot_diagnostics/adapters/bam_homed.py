@@ -24,7 +24,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from ..core import Limits
-from ..stock.homing import HomingRepeatabilityConfig, HomingStamp
+from ..stock.homing import HomingRepeatabilityConfig, HomingStamp, compare_homing
 
 HOMED_DIR = Path("/archive/datasets/bam_rig/full_arm/homed")
 ROBOT = "bam_fb_arm"
@@ -43,6 +43,21 @@ PERIOD_DEG = {11: 72.0, 14: 36.0, 15: 36.0, 16: 36.0}
 # CAN id -> fail limit (deg): sim2real.cards.servo_gates.STOP_ALLOCATION_MRAD, the S4 gate ("sigma of 5 homes <= its
 # stop allocation"): 3.6 mrad on 11-13, 10 mrad on 14-15; 16 and 17 have no allocation, so the stock 0.1 deg holds.
 ALLOCATION_MRAD = {11: 3.6, 12: 3.6, 13: 3.6, 14: 10.0, 15: 10.0}
+
+# Changes accepted as a joint's new baseline: (rig name, the snapshot's stamp_utc minute) -> why. WHY each:
+# J2 / C1 2026-11-22 17:50: the first homing after the 2026-11-21 14:55Z power cut and the rebuild ("hubs unchanged since
+#   11-22", the 11-28 J2 note); the hand-eye was refit after it (RUNBOOK step 13), so the arm's frame was re-measured.
+# J1 2026-11-22 19:58: the overhead refine that replaced the provisional side-D435 zero (3 captures, sigma 0.009 deg); every
+#   J1 change before it was a deliberate re-zeroing, not a homing that drifted.
+# Accepted by the agent on Zach's standing rule (take the recommended default, 2026-11-04); undo: delete the entry.
+ACCEPTED = {
+    ("J2", "2026-11-22T17:50"): "first homing after the 11-21 power cut and rebuild; hand-eye refit after it",
+    ("C1", "2026-11-22T17:50"): "first homing after the 11-21 power cut and rebuild; hand-eye refit after it",
+    ("J1", "2026-11-22T19:58"): "overhead refine replaced the provisional zero (sigma 0.009 deg)",
+}
+
+# Joints that do not move the camera's frame: left out of the verdict that decides a hand-eye recalibration
+NOT_IN_HAND_EYE = ("claw",)
 
 _PATH = re.compile(r"(/(?:archive|home)/[^\s,;()]+)")
 
@@ -112,10 +127,44 @@ def load(folder: str | Path = HOMED_DIR, *, robot: str = ROBOT) -> tuple[list[Ho
                 period[name] = math.radians(PERIOD_DEG[can])
             sources.append(f"{name}: {evidence}")
         if zero:
+            minute = str(document.get("stamp_utc") or "")[:16]
+            reset = tuple(j for j in zero if (j.split()[0], minute) in ACCEPTED)
             stamps.append(HomingStamp(robot=robot, stamp_s=_stamp(document, path), zero_rad=zero, stops_rad=stops,
                                       period_rad=period, method="bam_rack_twin homed map", run=str(path),
-                                      detail="; ".join(sources)))
+                                      detail="; ".join(sources), reset=reset))
     return sorted(stamps, key=lambda s: s.stamp_s), cans
 
 
-__all__ = ["ALLOCATION_MRAD", "HOMED_DIR", "LABEL", "PERIOD_DEG", "ROBOT", "config", "joint_name", "load"]
+def verdict(folder: str | Path = HOMED_DIR, *, exclude: tuple[str, ...] = NOT_IN_HAND_EYE) -> dict:
+    """The newest homing vs the ones before it: {"verdict", "message", "joints": {name: verdict}}; joints whose rig name
+    is in ``exclude`` do not count toward the verdict (they are still reported)."""
+
+    stamps, cans = load(folder)
+    if not stamps:
+        return {"verdict": "not_run", "message": f"no homed maps in {folder}", "joints": {}}
+    drift = compare_homing(stamps[:-1], stamps[-1], config(cans))
+    counted = [j for j in drift.joints if j.joint.split()[0] not in exclude]
+    order = {"not_run": 0, "pass": 1, "warn": 2, "fail": 3}
+    judged = [j.verdict for j in counted if j.verdict != "not_run"]
+    overall = max(judged, key=order.__getitem__) if judged else "not_run"
+    return {"verdict": overall, "message": drift.message, "stamp_s": stamps[-1].stamp_s,
+            "joints": {j.joint: j.verdict for j in drift.joints}}
+
+
+def main(argv: list[str] | None = None) -> None:
+    """``python -m robot_diagnostics.adapters.bam_homed verdict [--dir D]``: one JSON line (what RealArm reads)."""
+
+    import argparse
+
+    parser = argparse.ArgumentParser(description="the FB arm's newest homing vs its history")
+    parser.add_argument("command", choices=["verdict"])
+    parser.add_argument("--dir", type=Path, default=HOMED_DIR)
+    args = parser.parse_args(argv)
+    print(json.dumps(verdict(args.dir)))
+
+
+if __name__ == "__main__":
+    main()
+
+
+__all__ = ["ACCEPTED", "NOT_IN_HAND_EYE", "verdict", "main", "ALLOCATION_MRAD", "HOMED_DIR", "LABEL", "PERIOD_DEG", "ROBOT", "config", "joint_name", "load"]

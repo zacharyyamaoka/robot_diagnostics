@@ -144,3 +144,16 @@ def test_the_real_bam_fb_archive_flags_the_events_its_notes_record():
     assert any(v == "fail" and s is not None and abs(abs(s) - 0.460) < 0.01 for v, s in verdicts["J1"])
     # the wrists' whole-turn jumps across power cycles are wrapped away: W1 and W2 never fail
     assert all(v != "fail" for v, _ in verdicts["W1"] + verdicts["W2"])
+
+
+@pytest.mark.skipif(not bam_homed.HOMED_DIR.is_dir(), reason="the rack's homed maps (/archive) are not on this machine")
+def test_the_accepted_rebuild_is_the_new_baseline_and_the_claw_does_not_decide():
+    stamps, cans = bam_homed.load()
+    cfg = bam_homed.config(cans)
+    last_j2 = [compare_homing(stamps[:i], stamps[i], cfg) for i in range(1, len(stamps)) if any(
+        j.startswith("J2") for j in stamps[i].zero_rad)][-1]
+    j2 = next(j for j in last_j2.joints if j.joint.startswith("J2"))
+    assert j2.verdict == "warn" and abs(j2.deviation_deg + 0.165) < 0.01  # the 11-28 note: "within 0.165 deg of 11-22's"
+    out = bam_homed.verdict()
+    assert any(k.startswith("claw") and v == "fail" for k, v in out["joints"].items())
+    assert out["verdict"] != "fail"
