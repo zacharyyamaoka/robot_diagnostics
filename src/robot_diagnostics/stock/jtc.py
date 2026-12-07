@@ -356,6 +356,33 @@ _BLOCK = ("command_sent", "command_offset_rad", "effort_cap_nm", "position_error
           "overspeed_rad_s", "drive_power_w", "limit_margin_rad", "servo_timeout", "servo_fault", "effort_residual_filtered_nm")
 
 
+# ----- coded events: what a host hands the log stream (vault: "C - Logs, Events, Diagnostics, Procedures") ----------------
+# WHY here: the monitor knows what each of its events means; the host only forwards them, e.g. in a like_keras component
+#     self.seen = emit_new_events(self.monitor, self.seen, lambda code, level, text, args: self.log.event(code, text, level=level, **args))
+# and data_recorder.triggers' default rules dump the flight recorder on `jtc.collision` and on any ERROR event.
+ERROR, WARNING, INFO = 40, 30, 20  # the stdlib logging numbers (robot_msgs LogRecord.level)
+EVENT_LEVELS = {"collision": ERROR, "servo_fault": ERROR, "servo_timeout": ERROR, "blocked": WARNING, "contact": WARNING}
+
+
+def coded_event(event: Mapping[str, Any]) -> tuple[str, int, str, dict[str, Any]]:
+    """One ``JtcMonitor.events`` entry as (code, level, text, args): ``jtc.<flag>`` for a flag's rise on a joint,
+    ``jtc.outcome`` for the verdict (ERROR when it is a failure, INFO when the goal was met)."""
+    kind, t = event["kind"], float(event["t"])
+    if kind == "outcome":
+        code = int(event["code"])
+        return ("jtc.outcome", ERROR if code < 0 else INFO, f"JTC {event['name']}",
+                {"result": str(event["name"]), "result_code": code, "t_s": t})
+    joint = str(event.get("joint", ""))
+    return f"jtc.{kind}", EVENT_LEVELS.get(kind, WARNING), f"{kind.replace('_', ' ')} on {joint}", {"joint": joint, "t_s": t}
+
+
+def emit_new_events(monitor: JtcMonitor, seen: int, emit) -> int:
+    """`emit(code, level, text, args)` for each monitor event after the first `seen`; returns the new count to keep."""
+    for event in monitor.events[seen:]:
+        emit(*coded_event(event))
+    return len(monitor.events)
+
+
 @dataclass(frozen=True)
 class JtcSeries:
     """``scan``'s answer: every channel as an array over the run's ticks ((K,) scalar, (K, J) per joint) + the events."""
