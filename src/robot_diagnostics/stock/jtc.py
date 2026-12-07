@@ -371,14 +371,25 @@ def coded_event(event: Mapping[str, Any]) -> tuple[str, int, str, dict[str, Any]
     if kind == "outcome":
         code = int(event["code"])
         return ("jtc.outcome", ERROR if code < 0 else INFO, f"JTC {event['name']}",
-                {"result": str(event["name"]), "result_code": code, "t_s": t})
+                {"result": str(event["name"]), "result_code": code, **_when(t)})
     joint = str(event.get("joint", ""))
-    return f"jtc.{kind}", EVENT_LEVELS.get(kind, WARNING), f"{kind.replace('_', ' ')} on {joint}", {"joint": joint, "t_s": t}
+    return f"jtc.{kind}", EVENT_LEVELS.get(kind, WARNING), f"{kind.replace('_', ' ')} on {joint}", {"joint": joint, **_when(t)}
+
+
+def _when(t: float) -> dict[str, float]:
+    """``t_s`` for an event arg, or nothing when the tick time is NaN/inf: a host's `log.event` refuses a non-finite
+    arg, and that must not raise out of the control loop's emit."""
+    return {"t_s": t} if math.isfinite(t) else {}
 
 
 def emit_new_events(monitor: JtcMonitor, seen: int, emit) -> int:
-    """`emit(code, level, text, args)` for each monitor event after the first `seen`; returns the new count to keep."""
-    for event in monitor.events[seen:]:
+    """`emit(code, level, text, args)` for each monitor event after the first `seen`; returns the new count to keep.
+
+    WHY the outcome goes after the flags of its own tick: the monitor appends the verdict first, but a trigger names
+    its dump after the first event it sees, and "collision" says more than the verdict "any coded error: jtc.outcome"."""
+    pending = sorted(monitor.events[seen:], key=lambda event: (float(event["t"]) if math.isfinite(float(event["t"])) else math.inf,
+                                                              event["kind"] == "outcome"))
+    for event in pending:
         emit(*coded_event(event))
     return len(monitor.events)
 
