@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import shutil
 
 import pytest
 
@@ -147,13 +148,19 @@ def test_the_real_bam_fb_archive_flags_the_events_its_notes_record():
 
 
 @pytest.mark.skipif(not bam_homed.HOMED_DIR.is_dir(), reason="the rack's homed maps (/archive) are not on this machine")
-def test_the_accepted_rebuild_is_the_new_baseline_and_the_claw_does_not_decide():
-    stamps, cans = bam_homed.load()
+def test_the_accepted_rebuild_is_the_new_baseline_and_the_claw_does_not_decide(tmp_path):
+    # WHY a copy cut at 2026-11-28: the archive is the live arm's record and keeps growing; this test reads the history the
+    # 11-28 note describes. Read live it went red on 2026-12-10, because the arm was remounted on 12-03 (J1 -36.0 deg,
+    # C1 +36.0 deg) and the newest J2 homing was no longer the one the note is about.
+    for path in sorted(bam_homed.HOMED_DIR.glob("homed_*.json")):
+        if path.name <= "homed_2026-11-28T235959Z.json":
+            shutil.copy(path, tmp_path / path.name)
+    stamps, cans = bam_homed.load(tmp_path)
     cfg = bam_homed.config(cans)
     last_j2 = [compare_homing(stamps[:i], stamps[i], cfg) for i in range(1, len(stamps)) if any(
         j.startswith("J2") for j in stamps[i].zero_rad)][-1]
     j2 = next(j for j in last_j2.joints if j.joint.startswith("J2"))
     assert j2.verdict == "warn" and abs(j2.deviation_deg + 0.165) < 0.01  # the 11-28 note: "within 0.165 deg of 11-22's"
-    out = bam_homed.verdict()
+    out = bam_homed.verdict(tmp_path)
     assert any(k.startswith("claw") and v == "fail" for k, v in out["joints"].items())
     assert out["verdict"] != "fail"
