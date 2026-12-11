@@ -1,0 +1,7 @@
+recorded 600 reads and 12 live diagnostics
+offline == live (tick, level, code and message): True
+t =  0.00 s  live warn  Rate.NoIntervals                 replay warn  Rate.NoIntervals
+t =  3.00 s  live ok                                     replay ok    
+t =  6.00 s  live ok                                     replay ok    
+t =  9.00 s  live warn  Temperature.MaxAboveWarnLimit    replay warn  Temperature.MaxAboveWarnLimit
+hotter spec, last tick: warn Temperature.MaxAboveWarnLimit

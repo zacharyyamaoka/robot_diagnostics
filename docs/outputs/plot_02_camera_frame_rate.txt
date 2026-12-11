@@ -1,0 +1,12 @@
+t =  5.00 s
+  ok                                       frame rate: rate 30 Hz; 30 Hz over 150 intervals, longest gap 0.03333 s in the last 10 s
+  ok                                       frame stamp: age 0 s; header.stamp last changed 0 s ago
+t = 11.00 s
+  ok                                       frame rate: rate 30 Hz; 30 Hz over 271 intervals, longest gap 0.03333 s in the last 10 s; 29 repeated stamps
+  warn  Stamp.AboveWarnLimit               frame stamp: age 0.9667 s; header.stamp last changed 0.9667 s ago
+t = 13.03 s
+  warn  FrameRate.BelowWarnLimit           frame rate: rate 21.48 Hz; 21.48 Hz over 194 intervals, longest gap 2 s in the last 10 s; 59 repeated stamps
+  ok                                       frame stamp: age 0 s; header.stamp last changed 0 s ago
+t = 23.03 s
+  warn  FrameRate.ProposedBelowErrorLimit  frame rate: rate 12 Hz; 12 Hz over 109 intervals, longest gap 0.08333 s in the last 10 s (the limit is proposed: it warns, never fails, until you set your own)
+  ok                                       frame stamp: age 0 s; header.stamp last changed 0 s ago

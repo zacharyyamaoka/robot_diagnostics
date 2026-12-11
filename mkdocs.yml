@@ -1,0 +1,91 @@
+# WHY MkDocs Material (Zach, 2026-12-10): the generic look every package shares; move to Zensical (reads this file)
+# once it is out of beta and runs plugins (mkdocs-gallery). Tabs = the four kinds of docs (Diátaxis) + the gallery.
+site_name: robot-diagnostics
+site_url: https://zacharyyamaoka.github.io/robot_diagnostics/
+repo_url: https://github.com/zacharyyamaoka/robot_diagnostics
+edit_uri: edit/main/docs/
+theme:
+  name: material
+  features: [navigation.tabs, navigation.sections, navigation.top, navigation.indexes, content.code.copy, search.suggest]
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: {icon: material/brightness-4, name: Light mode}
+nav:
+  - Home: index.md
+  - Tutorial: tutorial/index.md
+  - Gallery: gallery/
+  - How-to:
+      - how-to/index.md
+      - Change thresholds: how-to/change-thresholds.md
+      - Extend a spec for your part: how-to/extend-a-spec.md
+      - Write a custom task kind: how-to/custom-task-kind.md
+      - Wire it into a like_keras component: how-to/like-keras-component.md
+      - Replay a recording offline: how-to/replay-offline.md
+  - Reference:
+      - reference/index.md
+      - Standard specs: reference/specs.md
+      - Offline checks: reference/offline.md
+  - Explanation:
+      - explanation/index.md
+      - System: explanation/system.md
+      - Aggregate fast, compute on publish: explanation/aggregate-then-compute.md
+      - Domain model: explanation/domain-model.md
+      - Contract: explanation/contract.md
+      - Release gate: explanation/release-gate.md
+      - Decisions: peps/index.md
+      - Built on · Used by: explanation/graph.md
+hooks:
+  - tools/mkdocs_hooks/decisions.py
+  - tools/mkdocs_hooks/domain_model.py
+  - tools/mkdocs_hooks/gallery_cards.py
+  - tools/mkdocs_hooks/spec_tables.py   # reference/specs.md: each standard spec's tasks, read from the code at build time
+extra_css:
+  - stylesheets/extra.css
+extra_javascript:
+  - javascripts/table-expand.js   # every table gets an expand-to-modal button (Zach 2026-12-10)
+markdown_extensions:
+  - admonition
+  - tables
+  - pymdownx.highlight
+  - attr_list
+  - md_in_html                # <figure markdown> for captioned images and videos
+  - pymdownx.superfences:
+      custom_fences:          # ```mermaid blocks render as diagrams (Material draws them, light and dark)
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tilde          # ~~strike~~ for superseded decisions
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+plugins:
+  - search
+  # WHY (Zach, 2026-12-10: "its to small for me to see, is there a way to display so it expands when I click it";
+  # later: "nicer if ... it almost kind of opened a modal", "I don't really like the hold Alt option underneath. It's
+  # distracting"): a click on an image opens it in a lightbox modal (mkdocs-glightbox, Material's recommended stock
+  # plugin; click again for full resolution, drag to pan, Esc closes). Mermaid diagrams keep panzoom's full-screen
+  # button with its hint hidden. panzoom stays off images so the two never fight over one click.
+  - panzoom:
+      mermaid: true
+      images: false
+      full_screen: true
+      always_show_hint: false
+  - glightbox:
+      zoomable: true
+      draggable: true
+      skip_classes: [pz-ignore]   # gallery cards (tools/mkdocs_hooks/gallery_cards.py): a click opens the example
+  - gallery:
+      examples_dirs: examples
+      gallery_dirs: docs/gallery
+      within_subsection_order: FileNameSortKey   # plot_01, plot_02, … : easiest first, as numbered
+      thumbnail_size: [800, 500]     # crisp cards (the default 400x280 letterboxes wide figures)
+      download_all_examples: false   # WHY: mkdocs-gallery 0.10.4 zips notebooks it never wrote and the build dies
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options: {show_source: true, members_order: source, docstring_section_style: list}

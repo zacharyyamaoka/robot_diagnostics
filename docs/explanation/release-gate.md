@@ -2,7 +2,7 @@
 
 robot_diagnostics v0.1 is released when two things hold, from a clean environment (`VIRTUAL_ENV` cleared, no device opened):
 
-1. every promise in the README's [API](../../README.md#api) passes its own test in `tests/test_api.py`;
+1. every promise in the README's [API](https://github.com/zacharyyamaoka/robot_diagnostics#api) passes its own test in `tests/test_api.py`;
 2. the full suite is green, twice in a row.
 
 Rerun the gate from a fresh shell:

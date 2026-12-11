@@ -1,0 +1,7 @@
+t =  50.0 s   50.0 Cel  heating ok                             heating trend: slope 0 Cel/min; rising +0.00 Cel/min over 1451 reads
+t =  70.0 s   50.7 Cel  heating ok                             heating trend: slope 1.167 Cel/min; rising +1.17 Cel/min over 1401 reads
+t =  90.0 s   52.0 Cel  heating warn  Heating.AboveWarnLimit   heating trend: slope 4 Cel/min; rising +4.00 Cel/min over 1351 reads
+t = 110.0 s   53.3 Cel  heating warn  Heating.AboveWarnLimit   heating trend: slope 4 Cel/min; rising +4.00 Cel/min over 1451 reads
+t = 130.0 s   54.7 Cel  heating warn  Heating.AboveWarnLimit   heating trend: slope 4 Cel/min; rising +4.00 Cel/min over 1401 reads
+t = 150.0 s   56.0 Cel  heating warn  Heating.AboveWarnLimit   heating trend: slope 4 Cel/min; rising +4.00 Cel/min over 1351 reads
+t = 170.0 s   57.3 Cel  heating warn  Heating.AboveWarnLimit   heating trend: slope 4 Cel/min; rising +4.00 Cel/min over 1451 reads

@@ -1,30 +1,93 @@
-# Robot Diagnostics (RobotDx)
+# robot-diagnostics (RobotDx)
 
-Robot diagnostics as pure functions. A diagnostic is `diagnose(config, data) -> Result`: the config is a frozen dataclass (thresholds,
-windows, which channel), the data is a window of arrays or rows, and the Result carries the number, the verdict
-(`pass` / `warn` / `fail` / `not_run`), the limits it was judged against and its evidence. Computing the number and checking it against a
-threshold are two separate steps, so one metric serves any limit.
+<!-- WHY this README is light (Zach, 2026-12-10, package_template): it is the repo's map of content — what it is, how to start,
+where everything else lives. The docs home includes the marked sections below verbatim (pymdownx.snippets), so they are
+written once. Headings are the package standard: keep them. The API section is this package's release gate (tests/test_api.py). -->
 
+<!-- --8<-- [start:overview] -->
+**A part's robot_msgs readings in -> live diagnostics out; offline checks over recorded runs.**
+
+Robot diagnostics as pure functions. **Live**, inside a part's component: a spec per robot_msgs reading type (pure data:
+named tasks with thresholds), `observe` on every read into a plain-data `dx_state` the component keeps in its State, and
+`diagnose` only when publishing (a 1 Hz tick), giving robot_msgs `DiagnosticRecord`s. **Offline**: stock checks
+`diagnose(config, data) -> Result` (tracking and stop error, ISO 9283, fidelity, coverage, camera, homing, JTC ...) over runs.
+
+📖 **[Docs](https://zacharyyamaoka.github.io/robot_diagnostics/)** · [Gallery](https://zacharyyamaoka.github.io/robot_diagnostics/gallery/) · [Contract](https://zacharyyamaoka.github.io/robot_diagnostics/explanation/contract/) · [Decisions](https://zacharyyamaoka.github.io/robot_diagnostics/peps/)
+<!-- --8<-- [end:overview] -->
+
+## Install
+
+<!-- --8<-- [start:install] -->
 ```bash
-pip install robot-diagnostics            # the core: stdlib only
-pip install 'robot-diagnostics[stock]'   # + numpy, Pillow, robot-metrics, sim2real: what the stock checks compute with
+pip install "robot-diagnostics @ git+https://github.com/zacharyyamaoka/robot_diagnostics"
+pip install "robot-diagnostics[analysis] @ git+https://github.com/zacharyyamaoka/robot_diagnostics"
 ```
+The first is live diagnostics (it brings robot-msgs); `[analysis]` adds the offline checks' numpy, Pillow, robot-metrics and
+sim2real.
+<!-- --8<-- [end:install] -->
 
+## Quick start
+
+<!-- --8<-- [start:quickstart] -->
 ```python
 import numpy as np
-from robot_diagnostics import Limits, evaluate
-from robot_diagnostics.data import Trajectory
-from robot_diagnostics.stock import BoxConfig
+from robot_msgs.control import ServoState
+from robot_msgs.std import Header
 
-t = np.arange(0.0, 10.0, 0.01)
-run = Trajectory(t=t, q_rad=np.zeros(t.size), temp_c=55.0 + t, run="r1")
-result = evaluate("stock.box", BoxConfig(max=Limits.at_most(70.0, warn=60.0)), [run], subject="arm/joint3")
-print(result.verdict, result.code, round(result.value, 2), result.unit)
+from robot_diagnostics import ServoDiagnostics, diagnose, initial_state, observe
+
+spec = ServoDiagnostics()          # pure data: named tasks
+dx_state = initial_state(spec)     # plain data: keep it in State
+for i in range(500):               # every read: aggregate
+    now = i * 0.02
+    reading = ServoState(name=("j1",), position=np.zeros(1), temperature=np.array([40.0 + 0.05 * i]),
+                         voltage=np.array([24.0]), fault=np.array([0]), header=Header(stamp=now))
+    dx_state = observe(spec, dx_state, reading, now)
+# when publishing (a 1 Hz tick): the rollup, then one record per task
+for record in diagnose(spec, dx_state, now, path="bench.j1"):
+    print(record.level, record.path, record.code)
 ```
 
+```text
+warn bench.j1 Temperature.MaxAboveWarnLimit
+ok bench.j1.heartbeat 
+ok bench.j1.stamp 
+ok bench.j1.rate 
+warn bench.j1.temperature Temperature.MaxAboveWarnLimit
+ok bench.j1.voltage 
+ok bench.j1.fault 
 ```
-warn MaxAboveWarnLimit 64.99 Cel
-```
+<!-- --8<-- [end:quickstart] -->
+
+## Scope
+
+<!-- --8<-- [start:scope] -->
+**In scope:**
+
+- A part's live health from its own readings: a standard spec per robot_msgs reading type (servo, camera, RGBD camera, IMU,
+  CAN bus, computer), extended per part, aggregated on every read and judged when published.
+- Offline checks over recorded runs: a diagnostic = a metric + a threshold, with a registry, a catalog of part types and their
+  default limits, records (RobotDx's `diagnostics-record/0`) and roll-ups.
+
+**Out of scope, and where to look instead:**
+
+- The component that holds `dx_state` and publishes on a tick: yours, or [robot_components](https://github.com/zacharyyamaoka/robot_components)' `PartComponent` (like_keras).
+- Reading a driver, the message types: [robot_msgs](https://github.com/zacharyyamaoka/robot_msgs), the drivers.
+- A dashboard of the records: io-diagnostics (RobotDx).
+- The metric formulas the offline checks share: robot_metrics, sim2real.
+<!-- --8<-- [end:scope] -->
+
+## Docs
+
+<!-- --8<-- [start:docs-map] -->
+| | |
+|---|---|
+| [Tutorial](https://zacharyyamaoka.github.io/robot_diagnostics/tutorial/) | servo diagnostics in 5 minutes |
+| [Gallery](https://zacharyyamaoka.github.io/robot_diagnostics/gallery/) | 8 runnable examples: servo, camera, thresholds, moteus, like_keras component, replay, custom task, this computer |
+| [How-to](https://zacharyyamaoka.github.io/robot_diagnostics/how-to/) | change thresholds, extend a spec, write a task kind, wire a component, replay offline |
+| [Reference](https://zacharyyamaoka.github.io/robot_diagnostics/reference/) | the API, and every standard spec's tasks and default thresholds, generated from the code |
+| [Explanation](https://zacharyyamaoka.github.io/robot_diagnostics/explanation/) | why: [aggregate fast, compute on publish](https://zacharyyamaoka.github.io/robot_diagnostics/explanation/aggregate-then-compute/), the [contract](https://zacharyyamaoka.github.io/robot_diagnostics/explanation/contract/), the [decisions](https://zacharyyamaoka.github.io/robot_diagnostics/peps/) |
+<!-- --8<-- [end:docs-map] -->
 
 ## What is in it
 
@@ -35,7 +98,7 @@ warn MaxAboveWarnLimit 64.99 Cel
 | `robot_diagnostics.stock.jtc` | JTC diagnostics: `JtcMonitor.step(JtcTick)` turns the target, the command sent and the state read back into 25 channels per tick (ros2 JTC error and tolerances, command sent, tick period and missed ticks, torque residual and its low-pass, lead, blocked / contact / collision, overspeed, servo timeout and fault) plus events; `scan` runs the same step over a recording; registered as `jtc.collision`, `jtc.path_margin`, `jtc.tick_period`, `jtc.command_sent`, `jtc.servo_mode` |
 | `robot_diagnostics.catalog`, `defaults` | One catalog entry per part type and check, with default thresholds and where each threshold came from; a proposed limit shows but never gates |
 | `robot_diagnostics.data` | `Trajectory`: a run's columns, each name ending in its unit (`q_rad`, `qd_rad_s`, `temp_c`) |
-| `robot_diagnostics.part`, `component` | A part's readings -> its catalog diagnostics: the pure `diagnose_part` and the like_keras component `PartDiagnostics` over it ([below](#part-diagnostics-like_keras)) |
+| `robot_diagnostics.live` | Live diagnostics: a spec per robot_msgs reading type (`ServoDiagnostics`, `CameraDiagnostics`, ...), `observe` on every read into a plain-data `dx_state`, `diagnose` when publishing ([PEP 0002](docs/peps/0002-live-diagnostics-inside-the-component.md)) |
 | `robot_diagnostics.stream` | Slice a live stream into windows and evaluate each (`monitor`, `windows`) |
 | `robot_diagnostics.record`, `rows` | A Result as a `diagnostics-record/0` status (`to_record` / `from_record`, lossless) and as a table row |
 | `robot_diagnostics.adapters.rack_npz` | Loads a recorded servo run (`.npz`) as a `Trajectory` |
@@ -72,8 +135,8 @@ What the package promises as of v0.1. Each line is held by a test in `tests/test
 - `stream.windows(run, window_s, step_s)`, `stream.monitor(name, config, run, subject=, window_s=, step_s=, wall_start=None)`:
   a (Result, record) pair per window, stamped with the window's end.
 - `Trajectory(t, q_rad, ...)`: one run's columns, each name ending in its unit; `.channel(name)`, `.has(name)`; your own columns in `extra`.
-- The core needs no numpy: the package imports, lists, configures, judges and writes records with the standard library alone;
-  only running a stock check's arithmetic raises `ModuleNotFoundError` naming the missing package.
+- Our code needs no numpy: the package imports, lists, configures, judges and writes records with the standard library alone;
+  only running a stock check's arithmetic raises `ModuleNotFoundError` naming the missing package (install the `analysis` extra).
 
 **Stock checks** (`from robot_diagnostics.stock import <Name>Config`; all 35 run through `evaluate`, these have a promise of their own)
 - `stock.box` (`BoxConfig`): min / max / mean / std of a channel against four `Limits`.
@@ -108,93 +171,29 @@ What the package promises as of v0.1. Each line is held by a test in `tests/test
 - `ENTRIES`, `entry(id)`, `config(id)`, `evaluate(id, data, subject=)`, `problems() == []`: one ready-to-run entry per part type and check.
 - `gating(id, config_value=None)`: a proposed limit shows as a warning that says so and never fails, until a person sets a limit of their own.
 
+**Live diagnostics** (`from robot_diagnostics import ...`, 0.2.0; the full contract: [docs/explanation/contract.md](docs/explanation/contract.md), held by `tests/test_live.py`)
+- `ServoDiagnostics`, `CameraDiagnostics`, `RgbdCameraDiagnostics`, `ImuDiagnostics`, `CanBusDiagnostics`, `ComputerDiagnostics`:
+  one frozen spec per robot_msgs reading type; fields are named tasks (`live.Value`, `BoxChart`, `Counter`, `Percent`, `Rate`,
+  `Staleness`, `Heartbeat`, `Flags`, or any `TaskKind`); None turns a task off.
+- `initial_state(spec)`, `observe(spec, dx_state, reading, now) -> dx_state` (pure, plain data, JSON-safe),
+  `diagnose(spec, dx_state, now, path=) -> list[DiagnosticRecord]` (rollup first; a task that could not run is `unknown`, never `ok`),
+  `replay(spec, readings)`: the verdicts a component with the same spec would have published.
+
 **The package**
-- Version `0.1.0`, no runtime dependencies.
+- Version `0.2.0`; one runtime dependency, robot-msgs. Our own modules import with the standard library alone.
 
 **Not promised** (present, may change without a version bump): the default threshold numbers in `defaults.py` and the catalog's
 entry list; the arithmetic of the checks without a line above (camera, spectral, ISO 9283, Allan, hysteresis, fidelity, coverage: held
 by the full suite against their oracles, not by this gate); the helpers in `data.py`; `rows.sample_rows` / `diff_rows`; and the
 two rig-specific adapters, `adapters.rack_npz` and `adapters.bam_homed`.
 
-## Part diagnostics (like_keras)
-
-`robot_diagnostics.component.PartDiagnostics` turns a robot part's state stream into that part type's catalog diagnostics. It is a
-like_keras component: `read` in (the part's `read` port), `diagnostics` out (robot_msgs `DiagnosticRecord`: the rollup, then one per
-check), `health` from the rollup, and each changed verdict once as the coded event `diagnostics.verdict` on its log. It only buffers
-and wires; the work is the pure `robot_diagnostics.part.diagnose_part(part_type, rows, subject=)`, which runs the part type's catalog
-entries (their stock check and default limits) on a window of readings. No new check arithmetic.
-
-```bash
-pip install 'robot-diagnostics[stock,like-keras]'
-```
-
-```python
-import like_keras as lk
-from like_keras.part import part_component
-from robot_diagnostics.component import PartDiagnostics
-
-with lk.System("bench") as bench:
-    joint = part_component(servo)                      # any robot_models servo part
-    dx = PartDiagnostics(part_type=("servo", "bldc_driver"), subject="bench.j1", window_s=2.0, step_s=1.0)
-    dx(read=joint.read)
-```
-
-- A check whose reading fields are missing is `not_run` with code `MissingChannels` naming them, never a pass. A robot_msgs
-  `ServoState` has no commanded target, so tracking and stop error stay `not_run` on a servo's readings alone.
-- Checks a reading stream cannot feed (repeats, a twin, a known load, events) are listed in `PartDiagnosis.skipped`, not judged.
-- Which reading fields each part type's checks need: [docs/explanation/part-diagnostics.md](docs/explanation/part-diagnostics.md).
-
-`examples/part_diagnostics.py`: driver_moteus' firmware twin (no device) held still at 50 Hz while its board heats 4 Cel/s from 40 Cel:
-
-```bash
-env -u VIRTUAL_ENV uv run --directory /home/bam/robot_diagnostics --extra stock --extra like-keras --extra part-sim python examples/part_diagnostics.py
-```
-
-```
-verdict changes (the coded events on dx's log port):
-  bench.j1 tracking error RMS: none -> not_run (MissingChannels)
-  bench.j1 tracking error p95 / max: none -> not_run (MissingChannels)
-  bench.j1 stop error p90: none -> not_run (MissingChannels)
-  bench.j1 feedback share: none -> not_run (MissingChannels)
-  bench.j1 coverage q x qd (x qdd): none -> warn 0.003906 1 (ProposedBelowErrorLimit)
-  bench.j1 fault and limiter codes: none -> pass 0 1
-  bench.j1 board temperature: none -> pass 44 Cel
-  bench.j1 bus voltage: none -> warn 24 V (ProposedMinBelowErrorLimit)
-  bench.j1 command / telemetry rate: none -> pass 50 Hz
-  bench.j1 share of rows on the torque cap: none -> pass 0 1
-  bench.j1 torque ripple (cogging): none -> pass 0 N.m
-  bench.j1 servo+bldc_driver diagnostics: none -> warn 5 1 (MembersDegraded)
-  bench.j1 board temperature: pass -> warn 60 Cel (MeanAboveWarnLimit)
-  bench.j1 board temperature: warn -> fail 72 Cel (MaxAboveErrorLimit)
-  bench.j1 servo+bldc_driver diagnostics: warn -> fail 4 1 (MembersFailing)
-
-last evaluation, 101 readings carrying t, q_rad, qd_rad_s, tau_nm, temp_c, v_bus_v, fault:
-  servo.tracking_rms     not_run                 MissingChannels
-  servo.tracking_peak    not_run                 MissingChannels
-  servo.stop_error       not_run                 MissingChannels
-  servo.feedback_share   not_run                 MissingChannels
-  servo.coverage         warn     0.003906 1     ProposedBelowErrorLimit
-  driver.faults          pass     0 1            
-  driver.board_temp      fail     76 Cel         MaxAboveErrorLimit
-  driver.bus_voltage     warn     24 V           ProposedMinBelowErrorLimit
-  driver.loop_rate       pass     50 Hz          
-  driver.saturation      pass     0 1            
-  driver.ripple          pass     0 N.m          
-  stock.rollup           fail     4 1            MembersFailing
-skipped (need inputs a reading stream does not carry): servo.hold_effort, servo.floor, servo.twin_fidelity, servo.torque_fidelity, servo.floor_split, servo.twin_split, servo.rest_offset, servo.twin_fidelity_split, servo.torque_truth_load, servo.torque_truth_kt, servo.envelope, servo.thermal, servo.warm_cold, servo.live_reid, servo.mttf, driver.link_loss, driver.config
-dx health: error Diagnostics.MembersFailing
-```
-
-The bus voltage warns because the catalog's proposed 30 to 45 V band is a 36 V supply's and the twin runs at 24 V; a proposed limit
-warns and never fails. Coverage warns because a joint held still visits one cell of its envelope.
-
 ## Dependencies
 
-The core (`core`, `registry`, `record`, `rows`, `catalog`, `defaults`) imports nothing outside the standard library, so a host can list,
-configure and record every diagnostic without numpy. The `stock` extra adds what the checks compute with, imported on first use:
-without it every module still imports and every check still registers, and running one raises `ModuleNotFoundError` naming the missing
-package, which a host reports as `not_run`. The `like-keras` extra adds like_keras and robot_msgs for
-`robot_diagnostics.component`, which `import robot_diagnostics` never imports.
+One runtime dependency, robot-msgs: the readings live diagnostics read and the `DiagnosticRecord` they return. Our own modules
+import with the standard library alone (`tests/test_without_numpy.py` proves it in an environment holding this package only).
+The `analysis` extra (`stock` is its old name, kept) adds what the offline checks compute with, imported on first use: without
+it every module still imports and every check still registers, and running one raises `ModuleNotFoundError` naming the
+missing package, which a host reports as `not_run`. like_keras is never a dependency: the examples and robot_components carry it.
 
 robot-metrics and sim2real are not on PyPI yet; until they are, install them from their repos to use the checks that call them
 (tracking / stop error and the limiter shares go through robot-metrics; the floor, model error, fidelity, the move / hold split and
@@ -203,13 +202,48 @@ coverage go through sim2real).
 ## Tests
 
 ```bash
-env -u VIRTUAL_ENV uv run --directory /home/bam/robot_diagnostics --extra test --extra stock --extra like-keras --extra part-sim python -m pytest -q
+env -u VIRTUAL_ENV uv run --directory /home/bam/robot_diagnostics --group dev --extra test --extra analysis python -m pytest -q
 ```
 
-Without `like-keras` the component tests skip; without `part-sim` (or the driver_moteus checkout, `DRIVER_MOTEUS_SRC`) the firmware-twin
-test skips.
+The examples (the docs gallery) and the docs site, built strictly:
+
+```bash
+env -u VIRTUAL_ENV uv run --directory /home/bam/robot_diagnostics --group dev --group docs mkdocs build --strict
+```
 
 Tests that need the rack's recorded runs, OpenCV or SciPy skip, naming what is missing.
+
+## Decisions
+
+One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all of them on the
+[docs site](https://zacharyyamaoka.github.io/robot_diagnostics/peps/)).
+
+<!-- package-graph:decisions — generated from docs/peps frontmatter by tools/package_graph.py -->
+- [0002 · Live diagnostics live inside the part's component: pure specs per robot_msgs type, observe every read, diagnose on a 1 Hz tick](docs/peps/0002-live-diagnostics-inside-the-component.md) — accepted, 2026-12-10
+- [0001 · robot-diagnostics follows the package standard (package_template)](docs/peps/0001-adopt-the-package-standard.md) — accepted, 2026-12-10
+<!-- /package-graph:decisions -->
+
+## Built on
+
+<!-- --8<-- [start:built-on] -->
+<!-- package-graph:built-on — generated from package.toml by tools/package_graph.py; edit package.toml -->
+| Part | Kind | Used for |
+|---|---|---|
+| [robot-msgs](https://github.com/zacharyyamaoka/robot_msgs) | ours | the readings it reads (ServoState, Image, RgbdFrame, Imu, CanBusStatus, Metrics) and the DiagnosticRecord it returns |
+| [like_keras](https://github.com/zacharyyamaoka/like_keras) | ours | the component the examples keep dx_state in (dev and docs only; the library never imports it) |
+| [robot-metrics](https://github.com/zacharyyamaoka/robot_metrics) | ours | the formulas the offline servo checks share (the analysis extra) |
+| [sim2real](https://github.com/zacharyyamaoka/sim2real) | ours | the fidelity, floor and coverage arithmetic of the offline checks (the analysis extra) |
+| [numpy](https://numpy.org/) | stock | the offline checks' arithmetic (the analysis extra); never the live path |
+<!-- /package-graph:built-on -->
+<!-- --8<-- [end:built-on] -->
+
+## Used by
+
+<!-- --8<-- [start:used-by] -->
+<!-- package-graph:used-by — generated from the other packages' built_on by tools/package_graph.py; never hand-edit -->
+_No package under the scanned roots lists this one in its `built_on` yet._
+<!-- /package-graph:used-by -->
+<!-- --8<-- [end:used-by] -->
 
 ## Release gate
 
@@ -218,7 +252,7 @@ The promise by promise table, the evidence that the gate can fail and what it do
 [docs/explanation/release-gate.md](docs/explanation/release-gate.md). Rerun the gate:
 
 ```bash
-env -u VIRTUAL_ENV uv run --directory /home/bam/robot_diagnostics --extra test --extra stock python -m pytest -q tests/test_api.py
+env -u VIRTUAL_ENV uv run --directory /home/bam/robot_diagnostics --extra test --extra analysis python -m pytest -q tests/test_api.py
 ```
 
 ## Provenance
