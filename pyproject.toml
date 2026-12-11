@@ -37,6 +37,14 @@ dependencies = []
 # robot_sdk's linter rule lazy-deps-declared, 2026-11-30: an import the code makes is declared where pip can see it).
 stock = ["numpy>=1.26", "Pillow>=10", "robot-msgs>=0.3.0", "robot-metrics>=0.1.0", "sim2real>=0.1.0"]
 test = ["pytest>=8", "numpy>=1.26"]
+# WHY an extra (2026-12-10): robot_diagnostics.component.PartDiagnostics is a like_keras component; the core never imports like_keras,
+# and robot-msgs is the record type its ports carry (std/DiagnosticRecord, control/ServoState).
+like-keras = ["like-keras[robot,wire]>=0.1.0", "robot-msgs>=0.34.0"]
+# Tests and the example only: what the moteus firmware twin (a simulated servo part; no device is ever opened) imports. WHY not
+# driver-moteus itself: its own [tool.uv.sources] pin robot-models-lib and robot-msgs to git revisions, which conflict with these
+# checkouts, so the tests put /home/bam/driver_moteus/src on sys.path (DRIVER_MOTEUS_SRC), as like_keras' tests do for robot_models.
+# WHY the marker: driver_moteus needs Python 3.12; this package supports 3.11, where the part tests skip.
+part-sim = ["moteus==1.0.0; python_version >= '3.12'", "robot-models-lib>=0.9.0; python_version >= '3.12'"]
 
 [project.urls]
 Homepage = "https://github.com/zacharyyamaoka/robot_diagnostics"
@@ -53,6 +61,11 @@ include = ["src/robot_diagnostics", "tests", "README.md", "LICENSE", "pyproject.
 [tool.uv.sources]
 robot-metrics = { path = "/home/bam/robot_metrics", editable = true }
 sim2real = { path = "/home/bam/sim2real", editable = true }
+# WHY these three (2026-12-10, the like-keras and part-sim extras): the same rule; robot-msgs is named so every package here reads the
+# one checkout robot-metrics and sim2real already bring.
+like-keras = { path = "/home/bam/like_keras", editable = true }
+robot-msgs = { path = "/home/bam/robot_msgs", editable = true }
+robot-models-lib = { path = "/home/bam/robot_models", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
