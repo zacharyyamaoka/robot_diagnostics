@@ -142,7 +142,7 @@ diagnostic_common_diagnostics, read 2026-12-10. The catalog's rack.host credits 
 <li><b>Phase 2 (robot_components): stopped, not raced.</b> Three peer lanes were live in robot_components when I checked
 (a75 committed 19:32, cell 19:24, docs-ci 19:26). The cell lane (PEP 0003, merged into lane/docs-ci, not on main) wrote its own stand-in
 <code>robot_components/diagnostics.py</code> with ServoDiagnostics and a 1 Hz cadence, saying it becomes a re-export once robot_diagnostics
-lands its specs: it now has (main 7a85435). Swapping it also adds robot-diagnostics to robot_components' dependencies, against its PEP 0002
+lands its specs: it now has (robot_diagnostics main). Swapping it also adds robot-diagnostics to robot_components' dependencies, against its PEP 0002
 ("robot_msgs + like_keras only").</li>
 <li><b>Docs site not deployed.</b> The template deploys through a GitHub Actions + Pages workflow; the gallery needs this machine's checkouts
 (driver_moteus twin, like_keras, robot_models by path), and Pages is off. Turning Pages on publishes a new public site: left for you.</li>
@@ -216,6 +216,7 @@ records = diagnose(spec, dx_state, now, path="j1")   # on the 1 Hz dx tick: reco
     table = "".join(f"<tr><td>{html.escape(a)}</td><td><code>{html.escape(b)}</code></td><td><code>{html.escape(c)}</code></td></tr>"
                     for a, b, c in rows)
     facts = args.facts or FACTS
+    sha = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>dx_state inside the component</title>
 <style>
@@ -233,7 +234,7 @@ figure{{margin:18px 0}} figcaption{{color:var(--muted);font-size:14px}} .muted{{
 </style></head><body><main>
 <h1>Live diagnostics inside the component (robot_diagnostics 0.2.0)</h1>
 <p class="muted">2026-12-10 · PEP 0002 · built by docs/build_dx_state_report.py</p>
-<p class="verdict">Phase 1 landed: robot_diagnostics main @ 7a85435 (pushed). Phase 2 (robot_components) stopped, not raced: peer lanes are editing the same files.</p>
+<p class="verdict">Phase 1 landed: robot_diagnostics main @ {sha} (pushed). Phase 2 (robot_components) stopped, not raced: peer lanes are editing the same files.</p>
 {facts}
 <h2>The shape: part → observe → dx_state → 1 Hz diagnose → diagnostics port</h2>
 {diagram}
