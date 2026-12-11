@@ -40,7 +40,7 @@ import math
 import operator
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Protocol, runtime_checkable
+from typing import Any, Callable, ClassVar, Protocol, runtime_checkable
 
 from ..core import FAIL, NOT_RUN, PASS, RANK, WARN, Limits, Measure, judge, worst
 from ..defaults import LIMIT_SOURCES
@@ -70,6 +70,10 @@ class Judged:
     code: str = ""
     message: str = ""
     measurements: tuple[Measure, ...] = ()
+    # WHY (2026-12-10): a task that has had readings but not yet enough to judge (one stamp is no rate) is warming up. Its own
+    # record stays not_run (missing evidence is never ok), but it stays out of the part's rollup, so a healthy part reads ok
+    # after its first read. A task kind sets it only where more readings of the same kind will settle the judgement.
+    warming_up: bool = False
 
 
 @runtime_checkable
@@ -151,9 +155,26 @@ def _number(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
+DEGREES_PER_RADIAN = 180.0 / math.pi
+
+
+def display(unit: str) -> tuple[float, str]:
+    """(factor, unit) a value in ``unit`` is shown with: angles and angular rates in degrees (``rad`` -> ``deg``, ``rad/s`` ->
+    ``deg/s``, ``mrad`` -> ``deg``), anything else as it is. WHY (Zach, 2026-11-11, feedback_angles_in_degrees): angles shown to a
+    person are degrees, never rad or mrad; arrays, state and Results stay SI, and only a message converts, where it is built."""
+
+    for prefix, factor in (("mrad", DEGREES_PER_RADIAN / 1000.0), ("rad", DEGREES_PER_RADIAN)):
+        if unit == prefix or unit.startswith(prefix + "/"):
+            return factor, "deg" + unit[len(prefix):]
+    return 1.0, unit
+
+
 def _fmt(value: float | int | None, unit: str = "") -> str:
     if value is None:
         return "none"
+    factor, unit = display(unit)
+    if factor != 1.0:
+        value = float(value) * factor
     text = f"{value:.4g}" if isinstance(value, float) else str(value)
     return f"{text} {unit}".rstrip() if unit and unit != "1" else text
 
@@ -292,22 +313,28 @@ class BoxChart(Task):
         verdict = worst(v for v, _ in judged.values())
         culprit = next((name for name, (v, _) in judged.items() if v == verdict), self.headline)
         code = "" if verdict == PASS else f"{culprit.capitalize()}{judged[culprit][1]}"
-        message = (f"min {_fmt(stats['min'])}, max {_fmt(stats['max'])}, mean {_fmt(stats['mean'])}, std {_fmt(stats['std'])} "
-                   f"{self.unit} over {stats['n']} readings in {_window_text(self)}")
+        factor, shown = display(self.unit)
+        message = (f"min {_fmt(stats['min'] * factor)}, max {_fmt(stats['max'] * factor)}, mean {_fmt(stats['mean'] * factor)}, "
+                   f"std {_fmt(stats['std'] * factor)} {shown} over {stats['n']} readings in {_window_text(self)}")
         if verdict != PASS:
-            message += f" ({culprit} {_fmt(stats[culprit], self.unit)} out of {_bounds(getattr(self, culprit))})"
+            message += f" ({culprit} {_fmt(stats[culprit], self.unit)} out of {_bounds(getattr(self, culprit), self.unit)})"
         return Judged(verdict, stats[self.headline], self.unit, self.headline, limits, code, message,
                       tuple(Measure(name, stats[name], self.unit) for name in ("min", "max", "mean", "std") if name != self.headline)
                       + (Measure("n", stats["n"]),))
 
 
-def _bounds(limits: Limits) -> str:
+def _bounds(limits: Limits, unit: str = "") -> str:
+    factor, shown = display(unit)
+
+    def bound(value: float | None) -> str:
+        return _fmt(None if value is None else value * factor)
+
     parts = []
     if limits.warn_low is not None or limits.warn_high is not None:
-        parts.append(f"warn [{_fmt(limits.warn_low)}, {_fmt(limits.warn_high)}]")
+        parts.append(f"warn [{bound(limits.warn_low)}, {bound(limits.warn_high)}]")
     if limits.error_low is not None or limits.error_high is not None:
-        parts.append(f"error [{_fmt(limits.error_low)}, {_fmt(limits.error_high)}]")
-    return ", ".join(parts) or "no limits"
+        parts.append(f"error [{bound(limits.error_low)}, {bound(limits.error_high)}]")
+    return (", ".join(parts) + (f" {shown}" if parts and shown and shown != "1" else "")) or "no limits"
 
 
 # ---------------------------------------------------------------------------------------------------- hits: Counter, Percent
@@ -320,6 +347,7 @@ class _Hits(Task):
     above: float | None = None
     below: float | None = None
     absolute: bool = False
+    source_unit: str = ""  # the unit of the source's values (SI), so ``above`` / ``below`` show in it: rad/s shows as deg/s
 
     def hit(self, value: Any) -> bool:
         if self.above is None and self.below is None:
@@ -338,9 +366,9 @@ class _Hits(Task):
             return f"{source} set"
         sides = []
         if self.above is not None:
-            sides.append(f"> {_fmt(self.above)}")
+            sides.append(f"> {_fmt(self.above, self.source_unit)}")
         if self.below is not None:
-            sides.append(f"< {_fmt(self.below)}")
+            sides.append(f"< {_fmt(self.below, self.source_unit)}")
         return f"{shown} {' or '.join(sides)}"
 
 
@@ -445,7 +473,9 @@ class Rate(Task):
         repeats = sum(b[4] for b in live)
         if intervals == 0:
             message = f"fewer than two distinct stamps in {_window_text(self)}" + (f" ({repeats} repeated)" if repeats else "")
-            return Judged(NOT_RUN, None, self.unit, "rate", self.limits, "NoIntervals", message, (Measure("repeats", repeats),))
+            # WHY warming up only without repeats: one stamp so far is a stream starting; the same stamp again is a stream stuck
+            return Judged(NOT_RUN, None, self.unit, "rate", self.limits, "NoIntervals", message, (Measure("repeats", repeats),),
+                          warming_up=state[0] is not None and repeats == 0)
         span = sum(b[2] for b in live)
         hz = intervals / span
         gap = max(b[3] for b in live)
@@ -468,6 +498,9 @@ class Staleness(Task):
     source: Source = "header.stamp"
     limits: Limits = field(default_factory=Limits)
     unit: str = "s"
+    # WHY: Staleness and Heartbeat are how a part that never answers, or stopped, is caught, so their not_run always counts in
+    # the rollup (never "warming up", never "not applicable"). Any kind may declare the same.
+    liveness: ClassVar[bool] = True
 
     def start(self) -> Any:
         return None
@@ -612,5 +645,5 @@ class Flags(Task):
                       f"{_window_text(self)}", (Measure("flagged", 0),))
 
 
-__all__ = ["BoxChart", "Counter", "Flags", "Heartbeat", "Judged", "LIVE_LIMIT_SOURCES", "NON_GATING", "Percent", "Rate",
-           "Source", "Staleness", "Task", "TaskKind", "Value", "compile_source", "is_task", "source_name"]
+__all__ = ["BoxChart", "Counter", "DEGREES_PER_RADIAN", "Flags", "Heartbeat", "Judged", "LIVE_LIMIT_SOURCES", "NON_GATING", "Percent", "Rate",
+           "Source", "Staleness", "Task", "TaskKind", "Value", "compile_source", "display", "is_task", "source_name"]

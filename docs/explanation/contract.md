@@ -29,7 +29,13 @@ half's promises are the README's [API](https://github.com/zacharyyamaoka/robot_d
   could not run (never `ok`); a code on everything that is not ok, `<Task>.<Reason>` (`Temperature.MaxAboveWarnLimit`,
   `ServoFault.33`). The rollup's code is its worst task's code.
 - The rollup: any check failing fails it; any check warning or unable to run warns it; else ok (`stock.rollup`'s rule). A
-  check is a task with thresholds; a reading (`limits_from="none"`) has its own record and stays out of the rollup.
+  check is a task with thresholds; a reading (`limits_from="none"`) has its own record and stays out of the rollup. So do a
+  check still warming up (`Judged.warming_up`: one stamp is no rate yet) and a check on a field the part has never reported
+  (`<Task>.NotApplicable`); both keep an `unknown` record and are listed in the rollup's message as "not judged". A field
+  that was reported and went missing counts (`NoSamples` warns). `Heartbeat` and `Staleness` always count
+  (`liveness`), so a part that never answers still warns.
+- Messages show angles and angular rates in degrees (`rad` -> `deg`, `rad/s` -> `deg/s`, `mrad` -> `deg`; `tasks.display`);
+  values, limits and state stay SI.
 - A threshold whose `limits_from` is `agent` or `proposed` never fails: its fail is a warning whose code says `Proposed`.
 - `health_of(rollup)`: a like_keras `health(level, code)` pair; `unknown` becomes `warn`.
 - `replay(spec, readings, dx_hz=1.0, now=)`: the results a component with the same spec and tick would have published.

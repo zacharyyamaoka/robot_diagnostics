@@ -3,7 +3,7 @@ fault   0 -> ok
 fault  33 -> error
 fault 101 -> warn
 fault   7 -> warn
-t =  0.0 s  bus 36.0 V  rollup warn   voltage ok    
+t =  0.0 s  bus 36.0 V  rollup ok     voltage ok    
 t =  4.0 s  bus 34.2 V  rollup ok     voltage ok    
 t =  8.0 s  bus 32.4 V  rollup ok     voltage ok    
 t = 12.0 s  bus 30.6 V  rollup ok     voltage ok    

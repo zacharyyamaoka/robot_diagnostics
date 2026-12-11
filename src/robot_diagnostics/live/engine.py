@@ -35,7 +35,7 @@ from ..core import FAIL, NOT_RUN, PASS, WARN, Result
 from ..record import LEVEL_OF
 from ..rollup import rollup
 from .specs import Diagnostics
-from .tasks import NON_GATING, Judged, compile_source, source_name
+from .tasks import NON_GATING, Judged, compile_source, display, source_name
 
 SCHEMA = "dx-state/1"
 HEALTH_OF = {PASS: "ok", WARN: "warn", FAIL: "error", NOT_RUN: "warn"}
@@ -63,7 +63,8 @@ def _plan(spec: Diagnostics) -> tuple:
 def initial_state(spec: Diagnostics) -> dict[str, Any]:
     """The dx_state before any reading: every task's ``start()``."""
 
-    return {"schema": SCHEMA, "readings": 0, "t": None, "tasks": {name: task.start() for name, task, _ in _plan(spec)}}
+    return {"schema": SCHEMA, "readings": 0, "t": None, "tasks": {name: task.start() for name, task, _ in _plan(spec)},
+            "seen": []}
 
 
 def _value(getter: Callable[[Any], Any] | None, reading: Any, member: int) -> Any:
@@ -94,12 +95,19 @@ def observe(spec: Diagnostics, dx_state: dict[str, Any], reading: Any, now: floa
     tasks = dx_state["tasks"]
     updated = dict(tasks)
     member = spec.member
+    seen = dx_state.get("seen")
     for name, task, getter in _plan(spec):
         state = tasks.get(name, _MISSING)
         if state is _MISSING:  # a task added to the spec after the state was made (a subclass, with_settings)
             state = task.start()
-        updated[name] = task.step(state, _value(getter, reading, member), now)
-    return {"schema": SCHEMA, "readings": dx_state["readings"] + (reading is not None), "t": now, "tasks": updated}
+        value = _value(getter, reading, member)
+        if value is not None and seen is not None and name not in seen:
+            seen = [*seen, name]  # a new list: the given dx_state is never changed
+        updated[name] = task.step(state, value, now)
+    out = {"schema": SCHEMA, "readings": dx_state["readings"] + (reading is not None), "t": now, "tasks": updated}
+    if seen is not None:
+        out["seen"] = seen
+    return out
 
 
 def _camel(name: str) -> str:
@@ -148,15 +156,34 @@ def results(spec: Diagnostics, dx_state: dict[str, Any], now: float, path: str =
     task's (``ServoFault.33``), so a health code names the cause; its message lists every check that is not ok."""
 
     tasks = dx_state["tasks"]
-    members = []
+    seen = dx_state.get("seen")  # None: a dx_state from before 2026-12-10, which counted every field as reported
+    members, gating, waiting = [], [], []
     for name, task, _ in _plan(spec):
         state = tasks.get(name, _MISSING)
         judged = task.judge(task.start() if state is _MISSING else state, now)
-        members.append(_result(name, task, judged, subject=f"{path}.{name}" if path else name, now=now))
-    # WHY a reading's task (limits_from "none": no thresholds) stays out of the rollup: it can never warn or fail on its value,
-    # so its not_run (a field this part does not report, a ServoState without voltage) would only keep the part off ok
-    # forever. Its own record still says unknown; a task with thresholds that could not run still warns the rollup.
-    gating = [m for m, (_, task, _) in zip(members, _plan(spec)) if getattr(task, "limits_from", "") != "none"]
+        reason = ""
+        if judged.verdict == NOT_RUN and not getattr(task, "liveness", False):
+            if seen is not None and name not in seen:
+                # WHY not applicable (2026-12-10): a field this part has never carried (robot_models' GenericServo reports no
+                # temperature and no fault) is not a fault of the part, so a spec written for the type must not keep it off ok
+                # forever. Its own record stays unknown (missing evidence is never ok). Once the field has carried a value,
+                # its going missing again is real (the readings that had it leave the window: NoSamples, which warns).
+                judged = dataclasses.replace(judged, code="NotApplicable",
+                                             message=f"this part has never reported {source_name(task.source)}: not applicable")
+                reason = "not reported"
+            elif judged.warming_up:
+                reason = "warming up"
+        member = _result(name, task, judged, subject=f"{path}.{name}" if path else name, now=now)
+        members.append(member)
+        # WHY a reading's task (limits_from "none": no thresholds) stays out of the rollup: it can never warn or fail on its value,
+        # so its not_run (a field this part does not report, a ServoState without voltage) would only keep the part off ok
+        # forever. Its own record still says unknown; a task with thresholds that could not run still warns the rollup.
+        if getattr(task, "limits_from", "") == "none":
+            continue
+        if reason:
+            waiting.append(f"{name} ({reason})")
+        else:
+            gating.append(member)
     summary = rollup(spec.rollup, gating)
     worst_member = next((m for m in gating if m.verdict == summary.verdict), None) if summary.verdict != PASS else None
     if worst_member is None and summary.verdict != PASS:  # e.g. a warn rollup from tasks that could not run
@@ -164,6 +191,8 @@ def results(spec: Diagnostics, dx_state: dict[str, Any], now: float, path: str =
     culprits = [f"{m.subject.rsplit('.', 1)[-1]} {m.verdict} ({m.code})" for m in gating if m.verdict != PASS]
     passing = sum(m.verdict == PASS for m in gating)
     message = f"{passing} of {len(gating)} checks pass" + (f"; {', '.join(culprits)}" if culprits else "")
+    if waiting:
+        message += f"; not judged: {', '.join(waiting)}"
     summary = dataclasses.replace(summary, diagnostic="live.Rollup", subject=path, stamp=now, message=message,
                                   title=f"{path} diagnostics" if path else spec.rollup.title,
                                   code=worst_member.code if worst_member is not None else summary.code)
@@ -181,8 +210,9 @@ def to_diagnostic_record(result: Result, *, stamp: float, mode: str = "operation
     if result.diagnostic == "live.Rollup" or result.value is None:
         message = f"{result.title}: {result.message}"
     else:
-        unit = "" if result.unit in ("1", "") else f" {result.unit}"
-        message = f"{result.title}: {result.metric} {result.value:.4g}{unit}; {result.message}"
+        factor, shown = display(result.unit)  # SI in the Result; degrees where a person reads it
+        unit = "" if shown in ("1", "") else f" {shown}"
+        message = f"{result.title}: {result.metric} {result.value * factor:.4g}{unit}; {result.message}"
     return DiagnosticRecord(header=Header(stamp=float(stamp), frame_id=result.subject), path=result.subject,
                             level=LEVEL_OF[result.verdict], code=result.code, message=message, mode=mode,
                             expected_period_s=float(expected_period_s), uptime_s=max(0.0, float(uptime_s)))

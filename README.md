@@ -176,7 +176,8 @@ What the package promises as of v0.1. Each line is held by a test in `tests/test
   one frozen spec per robot_msgs reading type; fields are named tasks (`live.Value`, `BoxChart`, `Counter`, `Percent`, `Rate`,
   `Staleness`, `Heartbeat`, `Flags`, or any `TaskKind`); None turns a task off.
 - `initial_state(spec)`, `observe(spec, dx_state, reading, now) -> dx_state` (pure, plain data, JSON-safe),
-  `diagnose(spec, dx_state, now, path=) -> list[DiagnosticRecord]` (rollup first; a task that could not run is `unknown`, never `ok`),
+  `diagnose(spec, dx_state, now, path=) -> list[DiagnosticRecord]` (rollup first; a task that could not run is `unknown`, never `ok`;
+  one warming up or on a field never reported stays out of the rollup),
   `replay(spec, readings)`: the verdicts a component with the same spec would have published.
 
 **The package**

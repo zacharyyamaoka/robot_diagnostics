@@ -90,3 +90,10 @@ README section.
   the reading); a `DiagnosticRecord` stays flat, so the numbers travel as `metrics(results)` for a `Metrics` port.
 - Evidence: `tests/test_live.py` (31 tests), the gallery's 8 examples (run on every docs build), the report
   `reports/dx-state-2026-12-10.html`.
+
+## Amendments
+
+- **2026-12-10** (robot_components' swap onto 0.2.0, which a healthy part failed on its first read): a task warming up
+  (`Judged.warming_up`, `Rate` with one stamp) and a task on a field the part has never reported (`NotApplicable`, kept in
+  `dx_state["seen"]`) keep their `unknown` record and stay out of the rollup; `Heartbeat` / `Staleness` always count. Messages
+  show angles in degrees (`tasks.display`). Tests: `tests/test_live.py`, section "what the rollup judges".

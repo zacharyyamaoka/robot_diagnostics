@@ -49,7 +49,8 @@ What it printed: the last tick in full, then the rollup every 5 s as the servo w
 --8<-- "docs/outputs/plot_01_servo_in_5_minutes.txt"
 ```
 
-- The first tick **warns**: one reading is not yet a read rate (`Rate.NoIntervals`), and a check that could not run is never ok.
+- The first tick is **ok**: one reading is not yet a read rate, so the `rate` record is `unknown` (`Rate.NoIntervals`, never
+  ok) and the rollup lists it under "not judged: rate (warming up)" instead of warning.
 - The temperature task judges the last 10 s: the window's **mean** passes 55 Cel (warn) before its **max** passes 60.
 - The rollup's code is its worst task's, so a health dashboard shows `Temperature.MaxAboveErrorLimit`, not "1 member failing".
 

@@ -89,7 +89,7 @@ def test_a_task_the_reading_does_not_carry_stays_unknown_never_ok():
     spec = ServoDiagnostics()
     state, t = run(spec, [lambda t: servo(t, voltage=None)] * 50)
     rows = by_task(diagnose(spec, state, t, path="j1"))
-    assert rows["voltage"].level == "unknown" and rows["voltage"].code == "Voltage.NoSamples"
+    assert rows["voltage"].level == "unknown" and rows["voltage"].code == "Voltage.NotApplicable"  # never reported (2026-12-10)
     assert rows["temperature"].level == "ok"
 
 
@@ -97,8 +97,10 @@ def test_a_reading_without_thresholds_never_holds_the_rollup_off_ok_but_a_check_
     spec = ServoDiagnostics()  # voltage: a reading (limits_from "none"); temperature: a check
     state, t = run(spec, [lambda t: servo(t, voltage=None)] * 50)
     assert diagnose(spec, state, t, path="j1")[0].level == "ok"
+    # a check that could not run warns the rollup: here temperature, reported and then gone for longer than its window (a field
+    # never reported at all is not applicable instead: test_a_field_the_part_never_reports_is_not_applicable, 2026-12-10)
     no_temperature = ServoState(name=("j1",), position=np.zeros(1), fault=np.zeros(1, dtype=int), header=Header(stamp=0.0))
-    state, t = run(spec, [lambda t: dataclasses.replace(no_temperature, header=Header(stamp=t))] * 50)
+    state, t = run(spec, [servo] + [lambda t: dataclasses.replace(no_temperature, header=Header(stamp=t))] * 600)
     rollup = diagnose(spec, state, t, path="j1")[0]
     assert (rollup.level, rollup.code) == ("warn", "Temperature.NoSamples")
 
@@ -401,3 +403,107 @@ def test_observe_costs_tens_of_microseconds_for_a_servo():
     per_read = (time.perf_counter() - start) / count
     # WHY 100 us: the PEP's promise is tens of microseconds (measured ~6 us here); a busy CI runner gets 10x headroom
     assert per_read < 100e-6, f"{per_read * 1e6:.1f} us per read"
+
+
+# ---------------------------------------------------------------------------------------------------- what the rollup judges
+# WHY (2026-12-10, robot_components' swap onto 0.2.0): a healthy part must read ok after its first read, a reference driver
+# that never reports a field must not warn forever, and angles shown to a person are degrees (Zach's rule).
+
+
+def test_warming_up_is_not_a_problem_but_stays_unknown_on_its_own_record():
+    spec = ServoDiagnostics()
+    state = observe(spec, initial_state(spec), servo(0.0), 0.0)  # one stamp: no read rate yet
+    records = diagnose(spec, state, 0.0, path="j1")
+    rows = by_task(records)
+    assert (rows["rate"].level, rows["rate"].code) == ("unknown", "Rate.NoIntervals"), "missing evidence is never ok"
+    assert records[0].level == "ok", (records[0].code, records[0].message)
+    assert "rate" in records[0].message, "the rollup says what it has not judged yet"
+
+
+def test_a_part_that_never_answers_still_warns_through_its_heartbeat():
+    spec = ServoDiagnostics()
+    records = diagnose(spec, observe(spec, initial_state(spec), None, 0.0), 0.0, path="j1")
+    assert (records[0].level, records[0].code) == ("warn", "Heartbeat.NoReading")
+
+
+def test_a_repeated_stamp_is_not_warming_up():
+    spec = ServoDiagnostics()
+    state, t = run(spec, [servo(1.0)] * 3)  # the same stamp three times: the stream is stuck, not starting
+    assert diagnose(spec, state, t, path="j1")[0].code == "Rate.NoIntervals"
+
+
+def test_a_field_the_part_never_reports_is_not_applicable():
+    spec = ServoDiagnostics()
+    bare = ServoState(name=("j1",), position=np.zeros(1), header=Header(stamp=0.0))  # GenericServo: no temperature, no fault
+    state, t = run(spec, [lambda t: dataclasses.replace(bare, header=Header(stamp=t))] * 50)
+    records = diagnose(spec, state, t, path="j1")
+    rows = by_task(records)
+    assert (rows["temperature"].level, rows["temperature"].code) == ("unknown", "Temperature.NotApplicable")
+    assert (rows["fault"].level, rows["fault"].code) == ("unknown", "ServoFault.NotApplicable")
+    assert records[0].level == "ok", (records[0].code, records[0].message)
+
+
+def test_a_field_that_was_reported_and_went_missing_is_a_problem():
+    spec = ServoDiagnostics()
+    state, t = run(spec, [servo] * 10)
+    bare = ServoState(name=("j1",), position=np.zeros(1), fault=np.zeros(1, dtype=int), header=Header(stamp=0.0))
+    for k in range(1, 600):  # 12 s without temperature: the readings that had it leave the 10 s window
+        state = observe(spec, state, dataclasses.replace(bare, header=Header(stamp=t + k * 0.02)), t + k * 0.02)
+    rollup = diagnose(spec, state, t + 599 * 0.02, path="j1")[0]
+    assert (rollup.level, rollup.code) == ("warn", "Temperature.NoSamples")
+
+
+def test_the_seen_fields_survive_json():
+    spec = ServoDiagnostics()
+    bare = ServoState(name=("j1",), position=np.zeros(1), header=Header(stamp=0.0))
+    state, t = run(spec, [lambda t: dataclasses.replace(bare, header=Header(stamp=t))] * 5)
+    again = json.loads(json.dumps(state))
+    assert [(r.level, r.code) for r in diagnose(spec, again, t)] == [(r.level, r.code) for r in diagnose(spec, state, t)]
+
+
+def _no_radians(text: str) -> bool:
+    import re
+
+    return re.search(r"\b(m?rad)\b", text) is None
+
+
+def test_overspeed_shows_degrees_per_second():
+    spec = ServoDiagnostics().with_settings(ServoSettings(max_effort=2.0, max_velocity=3.0))
+    state, t = run(spec, [lambda t: servo(t, velocity=4.0)] * 3)
+    message = by_task(diagnose(spec, state, t, path="j1"))["overspeed"].message
+    assert _no_radians(message) and "deg/s" in message and "189.1" in message, message  # 3.3 rad/s = 189.1 deg/s
+
+
+@pytest.mark.parametrize("unit, shown, number", [("rad", "deg", "57.3"), ("rad/s", "deg/s", "57.3"), ("mrad", "deg", "0.0573")])
+def test_every_task_kind_shows_angles_in_degrees(unit, shown, number):
+    @dataclasses.dataclass(frozen=True)
+    class Angles(Diagnostics):
+        latest: Value | None = Value(source="[x]", unit=unit, limits=Limits(warn_high=0.5), limits_from="his")
+        box: BoxChart | None = BoxChart(source="[x]", unit=unit, max=Limits(warn_high=0.5), limits_from="his")
+        share: Percent | None = Percent(source="[x]", above=0.5, source_unit=unit, limits=Limits(warn_high=0.0),
+                                        limits_from="his")
+        count: Counter | None = Counter(source="[x]", above=0.5, source_unit=unit, limits=Limits(warn_high=0.0),
+                                        limits_from="his")
+
+    spec = Angles()
+    state = initial_state(spec)
+    for i in range(3):
+        state = observe(spec, state, {"x": 1.0}, i * 0.1)
+    records = diagnose(spec, state, 0.2, path="arm")
+    for record in records:
+        assert _no_radians(record.message), (record.path, record.message)
+    rows = by_task(records)
+    assert shown in rows["latest"].message and number in rows["latest"].message, rows["latest"].message
+    assert shown in rows["box"].message and number in rows["box"].message, rows["box"].message
+    assert shown in rows["share"].message and shown in rows["count"].message, (rows["share"].message, rows["count"].message)
+
+
+def test_no_standard_spec_shows_radians():
+    """Every record of every standard spec, driven past its limits: no message shows rad or mrad."""
+    settings = ServoSettings(max_effort=2.0, max_velocity=3.0)
+    servo_spec = ServoDiagnostics().with_settings(settings)
+    state, t = run(servo_spec, [lambda t: servo(t, velocity=4.0, effort=2.0, temperature=80.0, fault=3)] * 5)
+    messages = [r.message for r in diagnose(servo_spec, state, t, path="j1")]
+    for spec in [CameraDiagnostics(), RgbdCameraDiagnostics(), CanBusDiagnostics(), ComputerDiagnostics()]:
+        messages += [r.message for r in diagnose(spec, initial_state(spec), 0.0, path="part")]
+    assert all(_no_radians(message) for message in messages), [m for m in messages if not _no_radians(m)]

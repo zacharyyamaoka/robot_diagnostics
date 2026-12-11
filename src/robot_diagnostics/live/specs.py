@@ -103,10 +103,12 @@ class ServoDiagnostics(Diagnostics):
         max_effort = getattr(settings, "max_effort", None)
         if max_effort:
             changes["saturation"] = Percent(source="effort", absolute=True, above=SATURATION_FRACTION * float(max_effort),
+                                            source_unit="N.m",
                                             limits=Limits(warn_high=2.0), limits_from="agent", title="effort on its cap")
         max_velocity = getattr(settings, "max_velocity", None)
         if max_velocity:
             changes["overspeed"] = Percent(source="velocity", absolute=True, above=OVERSPEED_FRACTION * float(max_velocity),
+                                           source_unit="rad/s",
                                            limits=Limits(warn_high=0.0), limits_from="agent", title="over speed")
         return dataclasses.replace(self, **changes) if changes else self
 
