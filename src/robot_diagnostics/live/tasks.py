@@ -74,6 +74,13 @@ class Judged:
     # record stays not_run (missing evidence is never ok), but it stays out of the part's rollup, so a healthy part reads ok
     # after its first read. A task kind sets it only where more readings of the same kind will settle the judgement.
     warming_up: bool = False
+    # WHY (2026-12-11, plug-in launcher): a task whose part says it is idle (a camera opened read-only, not streaming) has
+    # nothing to judge, and that is not a fault. Its own record stays not_run (code "Idle"); the part's rollup leaves it out.
+    idle: bool = False
+
+
+#: What a source gives for a reading its part marks as idle (``header.meta["stream"] == "idle"``): see ``stream_stamp``.
+IDLE = "idle"
 
 
 @runtime_checkable
@@ -455,11 +462,13 @@ class Rate(Task):
         return [None, []]
 
     def step(self, state: Any, value: Any, now: float) -> Any:
+        if value == IDLE:  # WHY forget the window: a rate across an idle stretch would read as a gap, not a slow stream
+            return [IDLE, []]
         stamp = _number(value)
         if stamp is None:
             return state
         last, buckets = state
-        if last is None or stamp < last:
+        if last is None or last == IDLE or stamp < last:
             return [stamp, buckets]
         dt = stamp - last
         if dt == 0.0:
@@ -468,6 +477,9 @@ class Rate(Task):
                                   lambda b: [b[0], b[1] + 1, b[2] + dt, b[3] if b[3] > dt else dt, b[4]])]
 
     def judge(self, state: Any, now: float) -> Judged:
+        if state[0] == IDLE:
+            return Judged(NOT_RUN, None, self.unit, "rate", self.limits, "Idle",
+                          "idle: the part is not streaming, so there is no rate to judge", idle=True)
         live = self._live(state[1], now)
         intervals = sum(b[1] for b in live)
         repeats = sum(b[4] for b in live)
@@ -645,5 +657,5 @@ class Flags(Task):
                       f"{_window_text(self)}", (Measure("flagged", 0),))
 
 
-__all__ = ["BoxChart", "Counter", "DEGREES_PER_RADIAN", "Flags", "Heartbeat", "Judged", "LIVE_LIMIT_SOURCES", "NON_GATING", "Percent", "Rate",
+__all__ = ["BoxChart", "Counter", "DEGREES_PER_RADIAN", "Flags", "Heartbeat", "IDLE", "Judged", "LIVE_LIMIT_SOURCES", "NON_GATING", "Percent", "Rate",
            "Source", "Staleness", "Task", "TaskKind", "Value", "compile_source", "display", "is_task", "source_name"]

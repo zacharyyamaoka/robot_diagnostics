@@ -35,8 +35,8 @@ def servo(t: float, *, temperature: float = 40.0, fault: int = 0, effort: float 
                       fault=np.full(n, fault), header=Header(stamp=t))
 
 
-def run(spec, readings, *, period: float = 0.02, start: float = 0.0):
-    state = initial_state(spec)
+def run(spec, readings, *, period: float = 0.02, start: float = 0.0, state=None):
+    state = initial_state(spec) if state is None else state
     t = start
     for i, reading in enumerate(readings):
         t = start + i * period
@@ -309,6 +309,52 @@ def test_camera_frame_rate_staleness_and_blank_frames():
     rows = by_task(diagnose(spec, state, t, path="cam"))
     assert rows["frame_rate"].level == "ok" and "30 Hz" in rows["frame_rate"].message
     assert rows["blank"].level == "warn"
+
+
+def _idle(t):
+    """What a read-only plug-in camera reads (driver_obsbot / driver_realsense): no pixels, ``meta["stream"] = "idle"``."""
+    return Image(data=np.zeros((0, 0, 3), dtype=np.uint8), encoding="bgr8", header=Header(stamp=t, meta={"stream": "idle"}))
+
+
+def test_an_idle_camera_is_ok_and_its_frame_rate_says_idle():
+    spec = CameraDiagnostics()
+    state, t = run(spec, [_idle] * 20, period=0.5)  # 2 Hz: far below 30 fps, but no frames are expected
+    records = diagnose(spec, state, t, path="cam")
+    rows = by_task(records)
+    assert records[0].level == "ok", records[0].message
+    assert "frame_rate (idle)" in records[0].message
+    assert rows["frame_rate"].code.endswith("Idle") and "idle" in rows["frame_rate"].message
+    assert rows["heartbeat"].level == "ok"
+
+
+def test_a_streaming_camera_below_its_rate_still_warns():
+    spec = CameraDiagnostics()
+    picture = np.random.default_rng(2).integers(0, 255, (16, 16, 3), dtype=np.uint8)
+    state, t = run(spec, [lambda t: Image(data=picture, encoding="rgb8", header=Header(stamp=t))] * 20, period=1 / 20)
+    records = diagnose(spec, state, t, path="cam")
+    assert by_task(records)["frame_rate"].level == "warn" and records[0].level == "warn"
+
+
+def test_frame_rate_follows_the_stream_going_idle_and_back():
+    spec = CameraDiagnostics()
+    picture = np.random.default_rng(3).integers(0, 255, (16, 16, 3), dtype=np.uint8)
+    frame = lambda t: Image(data=picture, encoding="rgb8", header=Header(stamp=t))  # noqa: E731
+    state, t = run(spec, [frame] * 30, period=1 / 30)
+    state, t = run(spec, [_idle] * 5, period=1 / 30, state=state, start=t + 1 / 30)
+    assert by_task(diagnose(spec, state, t, path="cam"))["frame_rate"].code.endswith("Idle")
+    state, t = run(spec, [frame] * 30, period=1 / 30, state=state, start=t + 1 / 30)
+    rows = by_task(diagnose(spec, state, t, path="cam"))
+    assert rows["frame_rate"].level == "ok" and "30 Hz" in rows["frame_rate"].message
+
+
+def test_an_idle_rgbd_camera_is_ok():
+    spec = RgbdCameraDiagnostics()
+    frames = [lambda t: RgbdFrame(color=_idle(t), depth=Image(data=np.zeros((0, 0), dtype=np.float32), encoding="32FC1",
+                                                              header=Header(stamp=t, meta={"stream": "idle"})))] * 10
+    state, t = run(spec, frames, period=0.5)
+    records = diagnose(spec, state, t, path="cam")
+    assert records[0].level == "ok", records[0].message
+    assert by_task(records)["frame_rate"].code.endswith("Idle")
 
 
 def test_rgbd_reads_the_color_image_and_the_depth_fill():

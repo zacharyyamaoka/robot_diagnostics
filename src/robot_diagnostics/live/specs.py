@@ -26,7 +26,7 @@ from typing import Any, Iterator
 
 from ..core import Limits
 from ..rollup import RollupConfig
-from .tasks import BoxChart, Counter, Flags, Heartbeat, Percent, Rate, Staleness, is_task
+from .tasks import IDLE, BoxChart, Counter, Flags, Heartbeat, Percent, Rate, Staleness, is_task
 
 at_most, at_least = Limits.at_most, Limits.at_least
 
@@ -146,6 +146,25 @@ def valid_depth_percent(frame: Any) -> float | None:
     return float((grid > 0).mean()) * 100.0
 
 
+def stream_stamp(image: Any) -> float | str | None:
+    """A frame's ``header.stamp``, or ``IDLE`` when the camera marks it idle (``header.meta["stream"] == "idle"``: opened
+    read-only and not streaming, as a plug-in launcher opens it; driver_obsbot and driver_realsense write the same mark). The
+    frame-rate task judges a stream only; an idle camera reads ok with its frame rate "idle" (2026-12-11)."""
+
+    header = getattr(image, "header", None)
+    if header is None:
+        return None
+    if (getattr(header, "meta", None) or {}).get("stream") == IDLE:
+        return IDLE
+    return getattr(header, "stamp", None)
+
+
+def stream_color_stamp(frame: Any) -> float | str | None:
+    """``stream_stamp`` of an RGBD frame's colour image."""
+
+    return stream_stamp(getattr(frame, "color", None))
+
+
 def blank_color(frame: Any) -> bool | None:
     """``blank_frame`` of an RGBD frame's colour image."""
 
@@ -162,7 +181,8 @@ class CameraDiagnostics(Diagnostics):
                                         limits_from="proposed", title="frame stamp")
     # catalog camera.frame_rate (proposed): ROS FrequencyStatus tolerance 10 % below 30 fps warns, under half fails (stock.sample_rate);
     # a gap over 3 frame periods is a dropped stretch.
-    frame_rate: Rate | None = Rate(source="header.stamp", limits=at_least(CAMERA_FPS / 2, warn=CAMERA_FPS * 0.9),
+    # WHY stream_stamp, not "header.stamp": the rate is judged while the camera streams; an idle one (read-only, no frames) is ok.
+    frame_rate: Rate | None = Rate(source=stream_stamp, limits=at_least(CAMERA_FPS / 2, warn=CAMERA_FPS * 0.9),
                                    max_gap=Limits(warn_high=GAP_FACTOR / CAMERA_FPS), limits_from="proposed")
     # robot_components' BlankImage (agent): any blank frame in the window warns.
     blank: Percent | None = Percent(source=blank_frame, limits=Limits(warn_high=0.0), limits_from="agent", title="blank frames")
@@ -175,7 +195,7 @@ class RgbdCameraDiagnostics(CameraDiagnostics):
 
     stamp: Staleness | None = Staleness(source="color.header.stamp", limits=at_most(STALE_ERROR_S, warn=GAP_FACTOR / CAMERA_FPS),
                                         limits_from="proposed", title="frame stamp")
-    frame_rate: Rate | None = Rate(source="color.header.stamp", limits=at_least(CAMERA_FPS / 2, warn=CAMERA_FPS * 0.9),
+    frame_rate: Rate | None = Rate(source=stream_color_stamp, limits=at_least(CAMERA_FPS / 2, warn=CAMERA_FPS * 0.9),
                                    max_gap=Limits(warn_high=GAP_FACTOR / CAMERA_FPS), limits_from="proposed")
     blank: Percent | None = Percent(source=blank_color, limits=Limits(warn_high=0.0),
                                     limits_from="agent", title="blank frames")
@@ -256,6 +276,6 @@ STANDARD_SPECS: dict[str, type[Diagnostics]] = {
 """Each robot_msgs reading type (its like_keras registry name) and its standard spec."""
 
 
-__all__ = ["CAMERA_FPS", "CanBusDiagnostics", "CameraDiagnostics", "ComputerDiagnostics", "Diagnostics", "GAP_FACTOR", "IMU_HZ",
+__all__ = ["stream_color_stamp", "stream_stamp", "CAMERA_FPS", "CanBusDiagnostics", "CameraDiagnostics", "ComputerDiagnostics", "Diagnostics", "GAP_FACTOR", "IMU_HZ",
            "ImuDiagnostics", "OVERSPEED_FRACTION", "RgbdCameraDiagnostics", "SATURATION_FRACTION", "SERVO_HZ", "STALE_ERROR_S",
            "STANDARD_SPECS", "ServoDiagnostics", "blank_color", "blank_frame", "valid_depth_percent"]

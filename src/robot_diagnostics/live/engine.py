@@ -163,7 +163,9 @@ def results(spec: Diagnostics, dx_state: dict[str, Any], now: float, path: str =
         judged = task.judge(task.start() if state is _MISSING else state, now)
         reason = ""
         if judged.verdict == NOT_RUN and not getattr(task, "liveness", False):
-            if seen is not None and name not in seen:
+            if judged.idle:
+                reason = "idle"
+            elif seen is not None and name not in seen:
                 # WHY not applicable (2026-12-10): a field this part has never carried (robot_models' GenericServo reports no
                 # temperature and no fault) is not a fault of the part, so a spec written for the type must not keep it off ok
                 # forever. Its own record stays unknown (missing evidence is never ok). Once the field has carried a value,
