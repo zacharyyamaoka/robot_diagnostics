@@ -32,7 +32,7 @@ from robot_msgs.std import DiagnosticRecord  # noqa: E402
 from driver_moteus.part import MoteusServoPart  # noqa: E402
 
 from robot_diagnostics import Limits, ServoDiagnostics, diagnose, initial_state, observe, replay  # noqa: E402
-from robot_diagnostics.live import health_of, to_diagnostic_record  # noqa: E402
+from robot_diagnostics.live import to_diagnostic_record  # noqa: E402
 
 
 class ServoPart(lk.Component):
@@ -65,7 +65,6 @@ class ServoPart(lk.Component):
             return reading, None  # no dx tick this step: nothing computed, nothing sent
         self.state.dx_tick_at = now
         records = diagnose(spec, self.state.dx_state, now, path=path(self), expected_period_s=1.0 / self.config.dx_hz)
-        self.health(*health_of(records[0]))
         return reading, records[0]
 
 

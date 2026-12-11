@@ -3,8 +3,8 @@
 =================================================================
 
 The standard wiring (PEP 0002): the part's component keeps ``dx_state`` in its ``State``, calls ``observe`` on every read,
-and once a second (``dx_hz``) calls ``diagnose`` and publishes the rollup on its ``diagnostics`` port; its like_keras
-``health`` follows the rollup. like_keras is not a dependency of robot_diagnostics: the component is yours (here, 30
+and once a second (``dx_hz``) calls ``diagnose`` and publishes the rollup on its ``diagnostics`` port, which is the
+part's health (like_keras A75: a component has no health port but its own). like_keras is not a dependency of robot_diagnostics: the component is yours (here, 30
 lines), the library is three pure functions.
 
 The servo is driver_moteus' firmware twin, held at 0 rad at 50 Hz while its board warms 3 Cel/s from 40 Cel, run 10 s in
@@ -34,7 +34,6 @@ from robot_msgs.std import DiagnosticRecord  # noqa: E402
 from driver_moteus.part import MoteusServoPart  # noqa: E402
 
 from robot_diagnostics import ServoDiagnostics, diagnose, initial_state, observe  # noqa: E402
-from robot_diagnostics.live import health_of  # noqa: E402
 
 
 class ServoPart(lk.Component):
@@ -67,7 +66,6 @@ class ServoPart(lk.Component):
             return reading, None  # no dx tick this step: nothing computed, nothing sent
         self.state.dx_tick_at = now
         records = diagnose(spec, self.state.dx_state, now, path=path(self), expected_period_s=1.0 / self.config.dx_hz)
-        self.health(*health_of(records[0]))
         return reading, records[0]
 
 
@@ -121,11 +119,11 @@ finally:
 
 published = [(t, record) for topic, record, t in rows.rows if topic == "bench.servo.diagnostics"]
 reads = [record for topic, record, _ in rows.rows if topic == "bench.servo.current_state"]
-health = [(t, record) for topic, record, t in rows.rows if topic == "bench.servo.health"]
 print(f"{len(reads)} reads observed, {len(published)} diagnostics published (one per dx tick)")
 for t, record in published:
     print(f"t = {t:5.2f} s  {record.level:5s} {record.code:34s} {record.message}")
-print(f"health: {health[-1][1].level} {health[-1][1].code}")
+print(f"health (the diagnostics rollup: like_keras gives a component no health port of its own, A75): "
+      f"{published[-1][1].level} {published[-1][1].code}")
 
 # %%
 # ``get_state`` -> JSON -> ``set_state``: the dx_state is plain data, so it travels as JSON and a fresh component carries on
