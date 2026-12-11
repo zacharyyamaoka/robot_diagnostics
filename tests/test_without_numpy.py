@@ -1,6 +1,8 @@
-"""Without the diagnostics extra (no numpy): core, registry and record import and work, every stock Spec still registers, and
-running a stock diagnostic raises ModuleNotFoundError for numpy (which the host turns into not_run). Proven in a uv environment
-of the package's own dependencies only (``uv run --isolated --no-project --with <this checkout>``), where numpy is genuinely absent."""
+"""Our own modules need only the standard library: core, registry and record import and work, every stock Spec still registers,
+the live specs build and ``observe`` / ``results`` run, and running a stock diagnostic raises ModuleNotFoundError for numpy (which
+the host turns into not_run). Proven in a fresh environment holding this package alone (``uv pip install --no-deps``), where numpy
+and robot_msgs are genuinely absent. WHY --no-deps since 0.2.0: the package now declares robot-msgs (PEP 0002), which brings numpy;
+this proves that only building a robot_msgs record needs it, not our code."""
 
 from __future__ import annotations
 
@@ -36,15 +38,28 @@ try:
     out["raised"] = None
 except ModuleNotFoundError as error:
     out["raised"] = error.name
+from types import SimpleNamespace
+from robot_diagnostics.live import ServoDiagnostics, initial_state, observe, results
+spec = ServoDiagnostics()
+state = initial_state(spec)
+for i in range(30):
+    reading = SimpleNamespace(header=SimpleNamespace(stamp=i * 0.02), temperature=[65.0], voltage=[24.0], fault=[0])
+    state = observe(spec, state, reading, i * 0.02)
+out["live"] = [(r.subject, r.verdict) for r in results(spec, state, 0.58, "j1")][:5]
+out["robot_msgs"] = "robot_msgs" in sys.modules
 print(json.dumps(out))
 """
 
 
 @pytest.mark.skipif(UV is None, reason="needs uv on PATH (it builds an environment without numpy)")
-def test_core_registry_and_record_need_no_numpy():
+def test_core_registry_and_record_need_no_numpy(tmp_path):
     env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
-    done = subprocess.run([UV, "run", "--isolated", "--no-project", "--with", str(ROOT), "python", "-c", PROBE],
-                          capture_output=True, text=True, timeout=300, env=env, cwd=ROOT)
+    venv = tmp_path / "venv"
+    subprocess.run([UV, "venv", "--quiet", str(venv)], check=True, env=env, cwd=tmp_path, timeout=300)
+    python = venv / "bin" / "python"
+    subprocess.run([UV, "pip", "install", "--quiet", "--no-deps", "--python", str(python), str(ROOT)], check=True, env=env,
+                   cwd=tmp_path, timeout=300)
+    done = subprocess.run([str(python), "-c", PROBE], capture_output=True, text=True, timeout=300, env=env, cwd=tmp_path)
     assert done.returncode == 0, done.stderr[-2000:]
     out = json.loads(done.stdout.strip().splitlines()[-1])
     assert out["numpy"] is False and out["available"] is False  # really no numpy in that environment
@@ -56,3 +71,7 @@ def test_core_registry_and_record_need_no_numpy():
     assert out["config"] == 70.0
     # a window with data: without numpy its arithmetic cannot start, and the error names numpy (the host's not_run reason)
     assert out["raised"] == "numpy"
+    # the live path runs on plain Python: a heartbeat, a stamp that moves, a read rate, a hot servo, and no robot_msgs imported
+    assert out["live"] == [["j1", "warn"], ["j1.heartbeat", "pass"], ["j1.stamp", "pass"], ["j1.rate", "pass"],
+                           ["j1.temperature", "warn"]]
+    assert out["robot_msgs"] is False

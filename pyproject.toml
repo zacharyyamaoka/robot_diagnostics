@@ -5,8 +5,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "robot-diagnostics"
-version = "0.1.0"
-description = "Robot diagnostics as pure functions: a dataclass config plus a window of data gives a judged Result (pass / warn / fail / not run)."
+version = "0.2.0"
+description = "Robot diagnostics as pure functions: live (a spec per robot_msgs reading type, observe on every read, diagnose when publishing) and offline (diagnose(config, data) -> Result)."
 readme = "README.md"
 authors = [{ name = "Zach Yamaoka" }]
 license = "MIT"
@@ -23,28 +23,47 @@ classifiers = [
     "Topic :: Scientific/Engineering",
     "Topic :: System :: Monitoring",
 ]
-# WHY no runtime dependencies (Zach's "zero or one runtime dep" rule for cores): core, registry, record, rows and catalog are stdlib
-# only, so a host can import the library, list and configure every diagnostic, and write records without numpy. Only running a stock
-# check's arithmetic needs the `stock` extra; each heavy import is lazy (_numpy.py, _robot_metrics.py, _sim2real.py) and raises
-# ModuleNotFoundError naming the missing package, which a host reports as not_run.
-dependencies = []
+# WHY robot-msgs and nothing else (Zach, Daily Note 2026-12-10: "Robot diaginstics basically I think just depends on robot_msgs."):
+# live diagnostics read robot_msgs readings and return robot_msgs DiagnosticRecords. Our own modules still import with the standard
+# library alone (robot_msgs is imported where a record is built), so a host lists and configures every check without it.
+# Superseded: "no runtime dependencies" (v0.1's promise, Zach's "zero or one runtime dep" rule for cores, which this keeps).
+dependencies = ["robot-msgs>=0.34.0"]
 
 [project.optional-dependencies]
-# WHY `stock`, not `diagnostics` (the extra's name inside io-diagnostics until 2026-11-23): `robot-diagnostics[diagnostics]` says
-# nothing; this extra is what the stock checks compute with. Pillow decodes JPEG camera frames; robot-metrics and sim2real hold the
-# formulas the servo checks share (a diagnostic = a metric + a threshold).
-# robot-msgs: _robot_metrics.py builds JointTrajectory / Trajectory from it (it came only through robot-metrics before;
-# robot_sdk's linter rule lazy-deps-declared, 2026-11-30: an import the code makes is declared where pip can see it).
-stock = ["numpy>=1.26", "Pillow>=10", "robot-msgs>=0.3.0", "robot-metrics>=0.1.0", "sim2real>=0.1.0"]
+# WHY `analysis` (2026-12-10, PEP 0002): what the offline batch checks (stock.*) compute with, so the live path stays pure Python
+# + robot_msgs. Pillow decodes JPEG camera frames; robot-metrics and sim2real hold the formulas the servo checks share
+# (a diagnostic = a metric + a threshold). Each heavy import is lazy (_numpy.py, _robot_metrics.py, _sim2real.py) and raises
+# ModuleNotFoundError naming the missing package, which a host reports as not_run.
+analysis = ["numpy>=1.26", "Pillow>=10", "robot-metrics>=0.1.0", "sim2real>=0.1.0"]
+# WHY kept: `stock` was this extra's name until 2026-12-10; io-diagnostics installs robot-diagnostics[stock].
+stock = ["robot-diagnostics[analysis]"]
 test = ["pytest>=8", "numpy>=1.26"]
-# WHY an extra (2026-12-10): robot_diagnostics.component.PartDiagnostics is a like_keras component; the core never imports like_keras,
-# and robot-msgs is the record type its ports carry (std/DiagnosticRecord, control/ServoState).
-like-keras = ["like-keras[robot,wire]>=0.1.0", "robot-msgs>=0.34.0"]
-# Tests and the example only: what the moteus firmware twin (a simulated servo part; no device is ever opened) imports. WHY not
-# driver-moteus itself: its own [tool.uv.sources] pin robot-models-lib and robot-msgs to git revisions, which conflict with these
-# checkouts, so the tests put /home/bam/driver_moteus/src on sys.path (DRIVER_MOTEUS_SRC), as like_keras' tests do for robot_models.
-# WHY the marker: driver_moteus needs Python 3.12; this package supports 3.11, where the part tests skip.
-part-sim = ["moteus==1.0.0; python_version >= '3.12'", "robot-models-lib>=0.9.0; python_version >= '3.12'"]
+
+[dependency-groups]
+# WHY like-keras here and never in [project] (PEP 0002): the standard wiring is a like_keras component that keeps dx_state in its
+# State; the library itself never imports like_keras, so examples and tests show the component, and installs do not carry it.
+# driver_moteus' firmware twin is the simulated servo in the examples (no device is ever opened); its own [tool.uv.sources] pin
+# conflicts with these checkouts, so the examples put /home/bam/driver_moteus/src on sys.path (DRIVER_MOTEUS_SRC). WHY the
+# markers: driver_moteus needs Python 3.12; this package supports 3.11, where those examples skip.
+dev = [
+    "pytest>=8",
+    "numpy>=1.26",
+    "like-keras>=0.1.0",
+    "moteus==1.0.0; python_version >= '3.12'",
+    "robot-models-lib>=0.9.0; python_version >= '3.12'",
+    "pygments>=2.17",
+]
+# WHY pinned majors (package_template): every package's site must look the same; bump them in the template, then `copier update`.
+docs = [
+    "mkdocs>=1.6,<2",          # 2.0 drops plugins; stay on 1.x until Zensical
+    "mkdocs-material>=9.7,<10",
+    "mkdocstrings[python]>=0.29",
+    "mkdocs-gallery>=0.10",
+    "mkdocs-panzoom-plugin>=0.5",  # full screen on diagrams
+    "mkdocs-glightbox>=0.4",   # click an image: lightbox modal with zoom
+    "matplotlib>=3.9",         # gallery examples draw their result (every card needs a picture)
+    "pillow>=11",              # mkdocs-gallery makes the card thumbnails with it
+]
 
 [project.urls]
 Homepage = "https://github.com/zacharyyamaoka/robot_diagnostics"
@@ -61,11 +80,14 @@ include = ["src/robot_diagnostics", "tests", "README.md", "LICENSE", "pyproject.
 [tool.uv.sources]
 robot-metrics = { path = "/home/bam/robot_metrics", editable = true }
 sim2real = { path = "/home/bam/sim2real", editable = true }
-# WHY these three (2026-12-10, the like-keras and part-sim extras): the same rule; robot-msgs is named so every package here reads the
-# one checkout robot-metrics and sim2real already bring.
+# WHY these three (2026-12-10): the same rule; robot-msgs is named so every package here reads the one checkout robot-metrics,
+# sim2real and like_keras already bring.
 like-keras = { path = "/home/bam/like_keras", editable = true }
 robot-msgs = { path = "/home/bam/robot_msgs", editable = true }
 robot-models-lib = { path = "/home/bam/robot_models", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130

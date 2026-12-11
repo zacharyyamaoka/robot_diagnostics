@@ -4,16 +4,16 @@
 schema = "robot-sdk-declaration/1"
 role = "library"
 layer = "checks"
-one_line = "Diagnostics as pure functions: diagnose(config, data) -> Result"
-summary = "Robot Diagnostics (RobotDx). Diagnostics as checks: a diagnostic = a metric + a threshold, with a registry, records (ROS `DiagnosticStatus` shape), roll-ups and ~33 stock checks: tracking and stop error, ISO 9283, frequency response, fidelity, coverage, feedback, health, camera, events. JTC diagnostics (`stock.jtc`): one causal per-tick monitor over target, command and measured state (ros2 JTC tolerances, command sent, tick timing, torque residual, blocked / contact / collision, servo timeout and fault), the same numbers live and on a replay. Stdlib-only core; the stock maths (numpy, robot_metrics, sim2real) is the `stock` extra, imported lazily. The io-diagnostics app (dashboard, device tree) uses it."
-use_when = "Is this robot, joint or sensor healthy? Pass/fail checks on runs, health dashboards, turning a metric into an alarm. A joint trajectory controller's per-tick diagnostics and collision detection."
+one_line = "Diagnostics as pure functions: live (spec per robot_msgs type, observe every read, diagnose on publish) and offline (diagnose(config, data) -> Result)"
+summary = "Robot Diagnostics (RobotDx). Live, inside a part's component (PEP 0002): ServoDiagnostics / CameraDiagnostics / RgbdCameraDiagnostics / ImuDiagnostics / CanBusDiagnostics / ComputerDiagnostics specs (pure data: named tasks with Limits), observe(spec, dx_state, reading, now) on every read into a plain-data dx_state kept in the component State, diagnose(...) -> robot_msgs DiagnosticRecords on a 1 Hz tick, replay for recordings. Offline, diagnostics as checks: a diagnostic = a metric + a threshold, with a registry, records (ROS `DiagnosticStatus` shape), roll-ups and ~33 stock checks: tracking and stop error, ISO 9283, frequency response, fidelity, coverage, feedback, health, camera, events. JTC diagnostics (`stock.jtc`): one causal per-tick monitor over target, command and measured state (ros2 JTC tolerances, command sent, tick timing, torque residual, blocked / contact / collision, servo timeout and fault), the same numbers live and on a replay. One runtime dependency (robot_msgs); our modules are stdlib-only; the offline maths (numpy, robot_metrics, sim2real) is the `analysis` extra (`stock` kept as its alias), imported lazily. The io-diagnostics app (dashboard, device tree) uses it."
+use_when = "A part's live health inside its component (servo, camera, RGBD, IMU, CAN bus, computer). Is this robot, joint or sensor healthy? Pass/fail checks on runs, health dashboards, turning a metric into an alarm. A joint trajectory controller's per-tick diagnostics and collision detection."
 
 # Where to read more. github and pypi are required; the rest are what this package has.
 [links]
 github = "https://github.com/zacharyyamaoka/robot_diagnostics"
 pypi = "https://pypi.org/project/robot-diagnostics/"
 
-# robot_msgs reaches it only through the [stock] extra's private _robot_metrics adapter.
+# robot_msgs is the one runtime dependency (0.2.0): the readings live diagnostics read and the DiagnosticRecord they return.
 
 # Where this package's black boxes sit in a robot (the Black boxes page on robotsdk.dev). `place` is one of robot_sdk's
 # places (tools/sdk_graph/places.py there); `symbol` is the public module, class or function that is the box.
