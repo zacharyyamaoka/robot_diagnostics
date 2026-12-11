@@ -35,6 +35,7 @@ warn MaxAboveWarnLimit 64.99 Cel
 | `robot_diagnostics.stock.jtc` | JTC diagnostics: `JtcMonitor.step(JtcTick)` turns the target, the command sent and the state read back into 25 channels per tick (ros2 JTC error and tolerances, command sent, tick period and missed ticks, torque residual and its low-pass, lead, blocked / contact / collision, overspeed, servo timeout and fault) plus events; `scan` runs the same step over a recording; registered as `jtc.collision`, `jtc.path_margin`, `jtc.tick_period`, `jtc.command_sent`, `jtc.servo_mode` |
 | `robot_diagnostics.catalog`, `defaults` | One catalog entry per part type and check, with default thresholds and where each threshold came from; a proposed limit shows but never gates |
 | `robot_diagnostics.data` | `Trajectory`: a run's columns, each name ending in its unit (`q_rad`, `qd_rad_s`, `temp_c`) |
+| `robot_diagnostics.part`, `component` | A part's readings -> its catalog diagnostics: the pure `diagnose_part` and the like_keras component `PartDiagnostics` over it ([below](#part-diagnostics-like_keras)) |
 | `robot_diagnostics.stream` | Slice a live stream into windows and evaluate each (`monitor`, `windows`) |
 | `robot_diagnostics.record`, `rows` | A Result as a `diagnostics-record/0` status (`to_record` / `from_record`, lossless) and as a table row |
 | `robot_diagnostics.adapters.rack_npz` | Loads a recorded servo run (`.npz`) as a `Trajectory` |
@@ -115,12 +116,85 @@ entry list; the arithmetic of the checks without a line above (camera, spectral,
 by the full suite against their oracles, not by this gate); the helpers in `data.py`; `rows.sample_rows` / `diff_rows`; and the
 two rig-specific adapters, `adapters.rack_npz` and `adapters.bam_homed`.
 
+## Part diagnostics (like_keras)
+
+`robot_diagnostics.component.PartDiagnostics` turns a robot part's state stream into that part type's catalog diagnostics. It is a
+like_keras component: `read` in (the part's `read` port), `diagnostics` out (robot_msgs `DiagnosticRecord`: the rollup, then one per
+check), `health` from the rollup, and each changed verdict once as the coded event `diagnostics.verdict` on its log. It only buffers
+and wires; the work is the pure `robot_diagnostics.part.diagnose_part(part_type, rows, subject=)`, which runs the part type's catalog
+entries (their stock check and default limits) on a window of readings. No new check arithmetic.
+
+```bash
+pip install 'robot-diagnostics[stock,like-keras]'
+```
+
+```python
+import like_keras as lk
+from like_keras.part import part_component
+from robot_diagnostics.component import PartDiagnostics
+
+with lk.System("bench") as bench:
+    joint = part_component(servo)                      # any robot_models servo part
+    dx = PartDiagnostics(part_type=("servo", "bldc_driver"), subject="bench.j1", window_s=2.0, step_s=1.0)
+    dx(read=joint.read)
+```
+
+- A check whose reading fields are missing is `not_run` with code `MissingChannels` naming them, never a pass. A robot_msgs
+  `ServoState` has no commanded target, so tracking and stop error stay `not_run` on a servo's readings alone.
+- Checks a reading stream cannot feed (repeats, a twin, a known load, events) are listed in `PartDiagnosis.skipped`, not judged.
+- Which reading fields each part type's checks need: [docs/explanation/part-diagnostics.md](docs/explanation/part-diagnostics.md).
+
+`examples/part_diagnostics.py`: driver_moteus' firmware twin (no device) held still at 50 Hz while its board heats 4 Cel/s from 40 Cel:
+
+```bash
+env -u VIRTUAL_ENV uv run --directory /home/bam/robot_diagnostics --extra stock --extra like-keras --extra part-sim python examples/part_diagnostics.py
+```
+
+```
+verdict changes (the coded events on dx's log port):
+  bench.j1 tracking error RMS: none -> not_run (MissingChannels)
+  bench.j1 tracking error p95 / max: none -> not_run (MissingChannels)
+  bench.j1 stop error p90: none -> not_run (MissingChannels)
+  bench.j1 feedback share: none -> not_run (MissingChannels)
+  bench.j1 coverage q x qd (x qdd): none -> warn 0.003906 1 (ProposedBelowErrorLimit)
+  bench.j1 fault and limiter codes: none -> pass 0 1
+  bench.j1 board temperature: none -> pass 44 Cel
+  bench.j1 bus voltage: none -> warn 24 V (ProposedMinBelowErrorLimit)
+  bench.j1 command / telemetry rate: none -> pass 50 Hz
+  bench.j1 share of rows on the torque cap: none -> pass 0 1
+  bench.j1 torque ripple (cogging): none -> pass 0 N.m
+  bench.j1 servo+bldc_driver diagnostics: none -> warn 5 1 (MembersDegraded)
+  bench.j1 board temperature: pass -> warn 60 Cel (MeanAboveWarnLimit)
+  bench.j1 board temperature: warn -> fail 72 Cel (MaxAboveErrorLimit)
+  bench.j1 servo+bldc_driver diagnostics: warn -> fail 4 1 (MembersFailing)
+
+last evaluation, 101 readings carrying t, q_rad, qd_rad_s, tau_nm, temp_c, v_bus_v, fault:
+  servo.tracking_rms     not_run                 MissingChannels
+  servo.tracking_peak    not_run                 MissingChannels
+  servo.stop_error       not_run                 MissingChannels
+  servo.feedback_share   not_run                 MissingChannels
+  servo.coverage         warn     0.003906 1     ProposedBelowErrorLimit
+  driver.faults          pass     0 1            
+  driver.board_temp      fail     76 Cel         MaxAboveErrorLimit
+  driver.bus_voltage     warn     24 V           ProposedMinBelowErrorLimit
+  driver.loop_rate       pass     50 Hz          
+  driver.saturation      pass     0 1            
+  driver.ripple          pass     0 N.m          
+  stock.rollup           fail     4 1            MembersFailing
+skipped (need inputs a reading stream does not carry): servo.hold_effort, servo.floor, servo.twin_fidelity, servo.torque_fidelity, servo.floor_split, servo.twin_split, servo.rest_offset, servo.twin_fidelity_split, servo.torque_truth_load, servo.torque_truth_kt, servo.envelope, servo.thermal, servo.warm_cold, servo.live_reid, servo.mttf, driver.link_loss, driver.config
+dx health: error Diagnostics.MembersFailing
+```
+
+The bus voltage warns because the catalog's proposed 30 to 45 V band is a 36 V supply's and the twin runs at 24 V; a proposed limit
+warns and never fails. Coverage warns because a joint held still visits one cell of its envelope.
+
 ## Dependencies
 
 The core (`core`, `registry`, `record`, `rows`, `catalog`, `defaults`) imports nothing outside the standard library, so a host can list,
 configure and record every diagnostic without numpy. The `stock` extra adds what the checks compute with, imported on first use:
 without it every module still imports and every check still registers, and running one raises `ModuleNotFoundError` naming the missing
-package, which a host reports as `not_run`.
+package, which a host reports as `not_run`. The `like-keras` extra adds like_keras and robot_msgs for
+`robot_diagnostics.component`, which `import robot_diagnostics` never imports.
 
 robot-metrics and sim2real are not on PyPI yet; until they are, install them from their repos to use the checks that call them
 (tracking / stop error and the limiter shares go through robot-metrics; the floor, model error, fidelity, the move / hold split and
@@ -129,8 +203,11 @@ coverage go through sim2real).
 ## Tests
 
 ```bash
-env -u VIRTUAL_ENV uv run --directory /home/bam/robot_diagnostics --extra test --extra stock python -m pytest -q
+env -u VIRTUAL_ENV uv run --directory /home/bam/robot_diagnostics --extra test --extra stock --extra like-keras --extra part-sim python -m pytest -q
 ```
+
+Without `like-keras` the component tests skip; without `part-sim` (or the driver_moteus checkout, `DRIVER_MOTEUS_SRC`) the firmware-twin
+test skips.
 
 Tests that need the rack's recorded runs, OpenCV or SciPy skip, naming what is missing.
 
