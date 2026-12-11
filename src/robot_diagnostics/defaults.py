@@ -193,7 +193,7 @@ DEFAULTS: dict[str, Default] = {
     # WHY 1 / 3600 Hz: one stamp per ton processed; 1 ton/h is his system throughput target
     "rack.throughput": D(RateConfig(expected_hz=H, tolerance=0.1, gap_factor=3.0), "his", f"{KPIS}:61 (Throughput 1 ton/hr)"),
     "rack.host": D(BoxConfig(channel="cpu_temp_c", unit="Cel", headline="max", max=at_most(95.0, warn=85.0)), "proposed",
-                   "ROS diagnostic_common_diagnostics CPU temperature defaults"),
+                   "agent proposal; NOT a ROS default (ROS sensors_monitor uses each chip's own lm-sensors high/crit); replace from the CPU datasheet"),
     "rack.links": D(ShareConfig(better="lower", statistic="count", unit="count", limits=at_most(10.0, warn=3.0)), "his code",
                     "his transport_error_count CounterTask warn 3 / error 10"),
 }

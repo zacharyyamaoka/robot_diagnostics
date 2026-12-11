@@ -236,8 +236,8 @@ class ComputerDiagnostics(Diagnostics):
     # ROS 2 diagnostic_common_diagnostics hd_monitor: free_percent_low 5 (warn), free_percent_crit 1 (error).
     disk_free: BoxChart | None = BoxChart(source="[disk_free_percent]", unit="%", headline="min", min=at_least(1.0, warn=5.0),
                                           limits_from="proposed", title="disk free")
-    # catalog rack.host (proposed): max warn 85 / error 95 Cel. WHY flagged: the catalog credits these to ROS
-    # diagnostic_common_diagnostics, which has no CPU temperature default (its sensors_monitor reads each chip's own high / crit
+    # catalog rack.host (proposed): max warn 85 / error 95 Cel, an agent proposal. ROS
+    # diagnostic_common_diagnostics has no CPU temperature default (its sensors_monitor reads each chip's own high / crit
     # from lm-sensors); kept as the catalog's proposal until a chip's datasheet replaces them.
     cpu_temp: BoxChart | None = BoxChart(source="[cpu_temp_c]", unit="Cel", max=at_most(95.0, warn=85.0), limits_from="proposed",
                                          title="cpu temperature")

@@ -454,7 +454,7 @@ ENTRIES = [
     E("deployment", "rack.throughput", "throughput", "stock.sample_rate", "material processed per hour with no pile-up", "expected 1 ton/h (BAM KPIs)", "ton/h", "headline",
       "robotdx", "his", "Throughput - no pile up allowed it needs to sort through it all. this is essential.",
       "Maps & Views/Questions/Q - What metrics (kpis) to track for BAM？ and how to track in simulator？.md:97"),
-    E("deployment", "rack.host", "the computer", "stock.box", "cpu, memory, disk, temperature, clock of the host", "ROS diagnostic_common_diagnostics defaults (disk free warn 5 %)",
+    E("deployment", "rack.host", "the computer", "stock.box", "cpu, memory, disk, temperature, clock of the host", "ROS diagnostic_common_diagnostics disk free warn 5 % / error 1 %; CPU temperature 85/95 Cel is an agent proposal (ROS has none)",
       "%", "health", "robotdx", "his", "the computer should almost like like its own diaognistics monitoring the wires", "Sources/Daily Notes/Daily Note - Oct 22 2026.md:427",
       today="io-diagnostics host leaf"),
     E("deployment", "rack.links", "link health", "stock.share", "USB link speed, re-enumerations, CAN reply loss per adapter", "per edge", "count", "health", "robotdx", "his",
