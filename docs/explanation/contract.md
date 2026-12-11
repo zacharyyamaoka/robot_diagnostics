@@ -28,7 +28,8 @@ half's promises are the README's [API](https://github.com/zacharyyamaoka/robot_d
 - `diagnose(...)`: the same as robot_msgs `DiagnosticRecord`s: level `ok` / `warn` / `error`, and `unknown` for a task that
   could not run (never `ok`); a code on everything that is not ok, `<Task>.<Reason>` (`Temperature.MaxAboveWarnLimit`,
   `ServoFault.33`). The rollup's code is its worst task's code.
-- The rollup: any task failing fails it; any task warning or unable to run warns it; else ok (`stock.rollup`'s rule).
+- The rollup: any check failing fails it; any check warning or unable to run warns it; else ok (`stock.rollup`'s rule). A
+  check is a task with thresholds; a reading (`limits_from="none"`) has its own record and stays out of the rollup.
 - A threshold whose `limits_from` is `agent` or `proposed` never fails: its fail is a warning whose code says `Proposed`.
 - `health_of(rollup)`: a like_keras `health(level, code)` pair; `unknown` becomes `warn`.
 - `replay(spec, readings, dx_hz=1.0, now=)`: the results a component with the same spec and tick would have published.

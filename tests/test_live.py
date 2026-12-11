@@ -93,6 +93,16 @@ def test_a_task_the_reading_does_not_carry_stays_unknown_never_ok():
     assert rows["temperature"].level == "ok"
 
 
+def test_a_reading_without_thresholds_never_holds_the_rollup_off_ok_but_a_check_does():
+    spec = ServoDiagnostics()  # voltage: a reading (limits_from "none"); temperature: a check
+    state, t = run(spec, [lambda t: servo(t, voltage=None)] * 50)
+    assert diagnose(spec, state, t, path="j1")[0].level == "ok"
+    no_temperature = ServoState(name=("j1",), position=np.zeros(1), fault=np.zeros(1, dtype=int), header=Header(stamp=0.0))
+    state, t = run(spec, [lambda t: dataclasses.replace(no_temperature, header=Header(stamp=t))] * 50)
+    rollup = diagnose(spec, state, t, path="j1")[0]
+    assert (rollup.level, rollup.code) == ("warn", "Temperature.NoSamples")
+
+
 def test_turning_a_task_off_is_setting_its_field_to_none():
     spec = dataclasses.replace(ServoDiagnostics(), voltage=None)
     state, t = run(spec, [lambda t: servo(t, voltage=None)] * 50)

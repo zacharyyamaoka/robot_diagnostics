@@ -1,4 +1,4 @@
-error   bench.j1                 Temperature.MaxAboveErrorLimit bench.j1 diagnostics: 5 of 6 tasks pass; temperature fail (Temperature.MaxAboveErrorLimit)
+error   bench.j1                 Temperature.MaxAboveErrorLimit bench.j1 diagnostics: 4 of 5 checks pass; temperature fail (Temperature.MaxAboveErrorLimit)
 ok      bench.j1.heartbeat                                      heartbeat: age 0 s; last reading 0 s ago
 ok      bench.j1.stamp                                          state stamp: age 0 s; header.stamp last changed 0 s ago
 ok      bench.j1.rate                                           read rate: rate 50 Hz; 50 Hz over 451 intervals, longest gap 0.02 s in the last 10 s

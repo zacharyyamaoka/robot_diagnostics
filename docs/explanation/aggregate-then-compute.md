@@ -40,8 +40,9 @@ window holds, which is the current bucket plus the 9 before it (between 9 and 10
 ## Not run is never ok
 
 A task with no sample in its window says `not_run` (record level `unknown`), with a code that says why (`NoSamples`,
-`NoIntervals`), and the rollup warns. Before the first reading every task is unknown; a reading that does not carry a field
-(`voltage` None) leaves that task unknown until you turn it off (`voltage=None`). WHY: record v0's lesson, "can't tell is never
+`NoIntervals`), and the rollup warns. Before the first reading every task is unknown. A task with no thresholds (a reading,
+`limits_from="none"`, like the servo's `voltage`) shows its own record but stays out of the rollup: it can never warn on its
+value, so a part that does not report the field is not held off ok forever. WHY: record v0's lesson, "can't tell is never
 green", the rule every check in this package follows.
 
 ## Faults between two publishes are not missed

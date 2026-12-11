@@ -143,8 +143,9 @@ def _result(name: str, task: Any, judged: Judged, *, subject: str, now: float) -
 def results(spec: Diagnostics, dx_state: dict[str, Any], now: float, path: str = "") -> list[Result]:
     """The judgement: the rollup's Result first (subject ``path``), then one per task (subject ``<path>.<task>``). Pure.
 
-    The rollup follows ``spec.rollup`` (stock.rollup: a fail fails it, a warn or a task that could not run warns it); its code is
-    the worst task's (``ServoFault.33``), so a health code names the cause; its message lists every task that is not ok."""
+    The rollup follows ``spec.rollup`` (stock.rollup: a fail fails it, a warn or a task that could not run warns it) over the
+    tasks that have thresholds (``limits_from`` other than ``none``: a reading is shown, never rolled up); its code is the worst
+    task's (``ServoFault.33``), so a health code names the cause; its message lists every check that is not ok."""
 
     tasks = dx_state["tasks"]
     members = []
@@ -152,13 +153,17 @@ def results(spec: Diagnostics, dx_state: dict[str, Any], now: float, path: str =
         state = tasks.get(name, _MISSING)
         judged = task.judge(task.start() if state is _MISSING else state, now)
         members.append(_result(name, task, judged, subject=f"{path}.{name}" if path else name, now=now))
-    summary = rollup(spec.rollup, members)
-    worst_member = next((m for m in members if m.verdict == summary.verdict), None) if summary.verdict != PASS else None
+    # WHY a reading's task (limits_from "none": no thresholds) stays out of the rollup: it can never warn or fail on its value,
+    # so its not_run (a field this part does not report, a ServoState without voltage) would only keep the part off ok
+    # forever. Its own record still says unknown; a task with thresholds that could not run still warns the rollup.
+    gating = [m for m, (_, task, _) in zip(members, _plan(spec)) if getattr(task, "limits_from", "") != "none"]
+    summary = rollup(spec.rollup, gating)
+    worst_member = next((m for m in gating if m.verdict == summary.verdict), None) if summary.verdict != PASS else None
     if worst_member is None and summary.verdict != PASS:  # e.g. a warn rollup from tasks that could not run
-        worst_member = next((m for m in members if m.verdict != PASS), None)
-    culprits = [f"{m.subject.rsplit('.', 1)[-1]} {m.verdict} ({m.code})" for m in members if m.verdict != PASS]
-    passing = sum(m.verdict == PASS for m in members)
-    message = f"{passing} of {len(members)} tasks pass" + (f"; {', '.join(culprits)}" if culprits else "")
+        worst_member = next((m for m in gating if m.verdict != PASS), None)
+    culprits = [f"{m.subject.rsplit('.', 1)[-1]} {m.verdict} ({m.code})" for m in gating if m.verdict != PASS]
+    passing = sum(m.verdict == PASS for m in gating)
+    message = f"{passing} of {len(gating)} checks pass" + (f"; {', '.join(culprits)}" if culprits else "")
     summary = dataclasses.replace(summary, diagnostic="live.Rollup", subject=path, stamp=now, message=message,
                                   title=f"{path} diagnostics" if path else spec.rollup.title,
                                   code=worst_member.code if worst_member is not None else summary.code)
