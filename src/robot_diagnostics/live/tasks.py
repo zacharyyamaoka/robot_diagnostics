@@ -19,6 +19,7 @@ The kinds, ported from his ``v2/common_tasks.py`` (BoxChartTask, ValueTask, Coun
 | `Staleness` | when the value last changed                  | how long ago that was                         |
 | `Heartbeat` | when the last reading arrived                | how long ago that was                         |
 | `Flags`     | the latest code; per bucket the worst code   | a code now (its level), or one seen in the window (warn) |
+| `Check`     | the window's samples (bounded)               | your function of them (ROS FunctionDiagnosticTask) |
 
 Thresholds are ``core.Limits`` and are judged by ``core.judge``, the same rule every offline check uses (a value equal to a bound is
 inside it; no value is not_run). Windows are ``window_s`` of the caller's clock split into ``buckets`` buckets, so a read costs the same
@@ -28,6 +29,12 @@ sees is the current bucket plus the ``buckets - 1`` before it, so between ``wind
 
 A task's state is plain data (lists, floats, ints, strings, None): it is part of ``dx_state``, which round-trips through a
 component's get/set state and through JSON.
+
+**Where values come from.** ``observe`` feeds every task its ``source`` of a whole reading; ``engine.record`` feeds one named
+task one value from anywhere (a callback, a publisher). A task whose ``source`` is ``recorded`` is fed by ``record`` only.
+
+**When it is judged.** Every task belongs to a tick group (``tick``, default ``DEFAULT_TICK``); ``diagnose(..., tick="fast")``
+judges one group, so one spec can publish its fast checks at 10 Hz and its slow ones at 0.2 Hz (PEP 0003).
 
 **Your own kind.** Any frozen dataclass with ``source`` and these three methods is a task (``TaskKind``):
 ``start() -> state``, ``step(state, value, now) -> new state`` (never mutate ``state``; ``value`` is None when the reading did not
@@ -140,11 +147,23 @@ def compile_source(source: Source) -> Callable[[Any], Any] | None:
     return get
 
 
+def recorded(reading: Any) -> None:
+    """The source of a task fed only by ``engine.record`` (from a callback, a publisher, any code path), never by ``observe``.
+
+    WHY a sentinel getter and not None or a string (PEP 0003): None already means "the reading itself" (a heartbeat) and any
+    string is a path into the reading, so ``observe`` would also feed the task and count every event twice. ``observe`` skips
+    a task whose source is this function; were it called, it returns None (no sample) anyway."""
+
+    return None
+
+
 def source_name(source: Source) -> str:
     """How a source is shown and stored in a Result's config: the path, a getter's qualified name, or ``"reading"``."""
 
     if source is None:
         return "reading"
+    if source is recorded:
+        return "recorded"
     if callable(source):
         return f"{getattr(source, '__module__', '')}.{getattr(source, '__qualname__', repr(source))}".lstrip(".")
     return source
@@ -188,6 +207,16 @@ def _fmt(value: float | int | None, unit: str = "") -> str:
 
 # ---------------------------------------------------------------------------------------------------- the window
 
+DEFAULT_TICK = "dx"
+"""The tick group of a task that names none: the part's one dx tick (``dx_hz``, 1 Hz by default), as before PEP 0003."""
+
+
+def tick_of(task: Any) -> str:
+    """The tick group a task is judged in: its ``tick``, or ``DEFAULT_TICK`` for a kind without one (yours, written before)."""
+
+    return getattr(task, "tick", None) or DEFAULT_TICK
+
+
 @dataclass(frozen=True)
 class Task:
     """What every stock kind has. ``title`` empty = the field name; ``limits_from`` = where its thresholds came from
@@ -199,8 +228,14 @@ class Task:
     limits_from: str = "none"
     window_s: float = 10.0  # WHY 10 s: his BoxChartTask's default queue was 10 values at 1 Hz ticks; 10 s keeps the same span
     buckets: int = 10
+    # WHY a field on the task, not a {tick: [task names]} mapping on the spec (PEP 0003): a task then says where it is judged
+    # beside what it judges, a subclass declares it inline, and moving one is the same ``dataclasses.replace`` as changing a
+    # threshold; a mapping would be a second list of names to keep in step with the fields.
+    tick: str = DEFAULT_TICK
 
     def __post_init__(self) -> None:
+        if not isinstance(self.tick, str) or not self.tick:
+            raise ValueError(f"tick is a non-empty group name, got {self.tick!r}")
         if self.limits_from not in LIVE_LIMIT_SOURCES:
             raise ValueError(f"limits_from {self.limits_from!r} not in {LIVE_LIMIT_SOURCES}")
         if not (self.window_s > 0 and math.isfinite(self.window_s)):
@@ -657,5 +692,170 @@ class Flags(Task):
                       f"{_window_text(self)}", (Measure("flagged", 0),))
 
 
-__all__ = ["BoxChart", "Counter", "DEGREES_PER_RADIAN", "Flags", "Heartbeat", "IDLE", "Judged", "LIVE_LIMIT_SOURCES", "NON_GATING", "Percent", "Rate",
+# ---------------------------------------------------------------------------------------------------- Check
+
+_VERDICT_OF = {"ok": PASS, "warn": WARN, "error": FAIL, "unknown": NOT_RUN, PASS: PASS, WARN: WARN, FAIL: FAIL, NOT_RUN: NOT_RUN}
+_DEFAULT_CODE = {WARN: "Warn", FAIL: "Error", NOT_RUN: "NotRun", PASS: ""}
+
+
+@dataclass(frozen=True)
+class Window:
+    """What a ``Check``'s function sees: the samples in its window, oldest first, and the clock at the judgement.
+    ``values[i]`` was recorded (or observed) at ``stamps[i]`` on the caller's clock."""
+
+    values: tuple
+    stamps: tuple
+    now: float
+
+    def __len__(self) -> int:
+        return len(self.values)
+
+    @property
+    def latest(self) -> Any:
+        """The newest value, or None for an empty window."""
+
+        return self.values[-1] if self.values else None
+
+    @property
+    def age(self) -> float | None:
+        """Seconds since the newest sample, or None for an empty window."""
+
+        return self.now - self.stamps[-1] if self.stamps else None
+
+    def numbers(self) -> list[float]:
+        """The values that are finite numbers, as floats."""
+
+        return [x for x in (_number(v) for v in self.values) if x is not None]
+
+
+def _plain(value: Any) -> Any:
+    """A value as plain data for ``dx_state`` (JSON-safe), or None when it cannot be one. numpy scalars and arrays become Python
+    numbers and lists through their own ``tolist`` (numpy is never imported here)."""
+
+    if isinstance(value, bool) or isinstance(value, str):
+        return value
+    if isinstance(value, (int, float)):
+        return value if math.isfinite(value) else None
+    tolist = getattr(value, "tolist", None)
+    if callable(tolist):
+        return _plain(tolist()) if not isinstance(value, (list, tuple)) else None
+    if isinstance(value, (list, tuple)):
+        items = [_plain(item) for item in value]
+        return None if any(item is None for item in items) else items
+    return None
+
+
+def _is_module_level(fn: Any) -> bool:
+    qualname = getattr(fn, "__qualname__", None)
+    return isinstance(qualname, str) and "<" not in qualname and bool(getattr(fn, "__module__", None))
+
+
+@dataclass(frozen=True)
+class Check(Task):
+    """Any function as a check (ROS ``FunctionDiagnosticTask``): ``fn(window: Window)`` is called when the task is judged, with
+    the samples recorded in the last ``window_s``, and returns one of
+
+    - a ``Judged`` (full control: value, unit, limits, measurements);
+    - ``(level, message)`` or ``(level, code, message)``, level ``ok`` / ``warn`` / ``error`` / ``unknown`` (or a verdict);
+    - a number, judged against ``limits`` like any other task (so thresholds stay data, changeable with ``replace``);
+    - a bool: True passes, False fails;
+    - None: could not tell (not_run, never ok).
+
+    A function that raises is not_run (code ``Raised``), never a crash of the publish. ``fn`` must be a module-level function, so
+    two specs holding it compare equal and its name is the provenance in every Result. By default the task is fed by
+    ``record`` only (``source=recorded``); give it a ``source`` to have ``observe`` feed it. ``needs_samples=False`` calls
+    ``fn`` on an empty window too (a check of something no reading carries).
+
+    WHY samples, not time buckets like every other kind: a function of the window needs the window's values. They are bounded
+    by ``window_s`` and ``max_samples`` (the oldest dropped first), and each value must be plain data (a number, a string, a
+    bool, a list of them; numpy is converted with ``tolist``) so ``dx_state`` stays JSON. For a fast source (kHz) prefer a
+    bucketed kind or a custom kind (``TaskKind``): a ``step`` here copies up to ``max_samples`` entries."""
+
+    fn: Callable[[Window], Any] | None = None
+    source: Source = recorded
+    limits: Limits = field(default_factory=Limits)
+    # WHY "his code": the verdict comes from a function in the caller's code, so it gates the rollup (as "none" would not)
+    # and may fail (as "agent" / "proposed" may not). Say "proposed" for a function you are not yet sure of.
+    limits_from: str = "his code"
+    max_samples: int = 1000
+    needs_samples: bool = True
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if not callable(self.fn):
+            raise TypeError("Check needs fn: a module-level function fn(window) -> verdict")
+        if not _is_module_level(self.fn):
+            raise ValueError(f"Check fn must be a module-level function (a lambda or a nested function never compares equal "
+                             f"and has no name to show), got {self.fn!r}")
+        if int(self.max_samples) < 1:
+            raise ValueError(f"max_samples must be >= 1, got {self.max_samples}")
+
+    def start(self) -> Any:
+        return []
+
+    def step(self, state: Any, value: Any, now: float) -> Any:
+        if value is None:
+            return state
+        plain = _plain(value)
+        if plain is None:
+            return state
+        oldest = now - self.window_s
+        drop = 0
+        while drop < len(state) and state[drop][0] <= oldest:
+            drop += 1
+        kept = state[drop:] if drop else state
+        if len(kept) >= self.max_samples:
+            kept = kept[len(kept) - self.max_samples + 1:]
+        return [*kept, [now, plain]]
+
+    def window(self, state: Any, now: float) -> Window:
+        """The samples inside the window ending at ``now``."""
+
+        oldest = now - self.window_s
+        live = [sample for sample in state if sample[0] > oldest]
+        return Window(values=tuple(v for _, v in live), stamps=tuple(t for t, _ in live), now=now)
+
+    def judge(self, state: Any, now: float) -> Judged:
+        window = self.window(state, now)
+        name = source_name(self.fn)
+        if self.needs_samples and not window.values:
+            return Judged(NOT_RUN, None, self.unit, "check", self.limits, "NoSamples",
+                          f"nothing recorded in {_window_text(self)}")
+        measurements = (Measure("n", len(window)),)
+        try:
+            out = self.fn(window)
+        except Exception as error:  # WHY: a check that raises could not tell; it must never take the publish down with it
+            return Judged(NOT_RUN, None, self.unit, "check", self.limits, "Raised",
+                          f"{name} raised {type(error).__name__}: {error}", measurements)
+        if isinstance(out, Judged):
+            return out
+        if out is None:
+            return Judged(NOT_RUN, None, self.unit, "check", self.limits, "NoVerdict", f"{name} could not tell", measurements)
+        if isinstance(out, bool):
+            verdict = PASS if out else FAIL
+            return Judged(verdict, None, self.unit, "check", self.limits, "" if out else "False",
+                          f"{name}: {'ok' if out else 'failed'} over {len(window)} samples", measurements)
+        if isinstance(out, tuple) and len(out) in (2, 3):
+            level, *rest = out
+            verdict = _VERDICT_OF.get(level)
+            if verdict is None:
+                return Judged(NOT_RUN, None, self.unit, "check", self.limits, "BadLevel",
+                              f"{name} returned level {level!r}; use ok, warn, error or unknown", measurements)
+            code, message = (rest[0], rest[1]) if len(rest) == 2 else (_DEFAULT_CODE[verdict], rest[0])
+            code = _SEGMENT.sub("_", str(code)) if verdict != PASS else ""
+            return Judged(verdict, None, self.unit, "check", self.limits, code or _DEFAULT_CODE[verdict], str(message),
+                          measurements)
+        number = _number(out)
+        if number is None:
+            return Judged(NOT_RUN, None, self.unit, "check", self.limits, "BadReturn",
+                          f"{name} returned {type(out).__name__}; return a Judged, (level, message), a number, a bool or None",
+                          measurements)
+        verdict, code = judge(number, self.limits)
+        message = f"from {len(window)} samples in {_window_text(self)} by {name}"
+        if verdict != PASS:
+            message += f" (out of {_bounds(self.limits, self.unit)})"
+        return Judged(verdict, number, self.unit, "value", self.limits, code, message, measurements)
+
+
+__all__ = ["BoxChart", "Check", "DEFAULT_TICK", "Window", "recorded", "tick_of", "Counter", "DEGREES_PER_RADIAN", "Flags", "Heartbeat", "IDLE", "Judged", "LIVE_LIMIT_SOURCES", "NON_GATING", "Percent", "Rate",
            "Source", "Staleness", "Task", "TaskKind", "Value", "compile_source", "display", "is_task", "source_name"]
