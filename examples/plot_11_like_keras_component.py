@@ -1,5 +1,5 @@
 """
-05 · Diagnostics inside a like_keras component, on a 1 Hz dx tick
+11 · Diagnostics inside a like_keras component, on a 1 Hz dx tick
 =================================================================
 
 The standard wiring (PEP 0002): the part's component keeps ``dx_state`` in its ``State``, calls ``observe`` on every read,

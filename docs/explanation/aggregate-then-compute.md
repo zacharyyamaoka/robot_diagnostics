@@ -21,9 +21,9 @@ the component. then you can always basically compute it live each time." (same n
 
 - **The state is the component's.** `dx_state` is plain data (dicts, lists, numbers, strings), so it sits in a like_keras
   component's `State` beside everything else the part carries, and `get_state` / `set_state` move it with no special case: a
-  twin's diagnostics continue on the real part, a live replace keeps its windows (example 05).
+  twin's diagnostics continue on the real part, a live replace keeps its windows (example 11).
 - **The same code runs live and offline.** `replay(spec, recording)` is `observe` and `diagnose` in a loop; it gives the
-  verdicts the component published, word for word (example 06). A changed spec re-judges an old recording.
+  verdicts the component published, word for word (example 09). A changed spec re-judges an old recording.
 - **Nothing hides.** No task object holds a lock or a queue; a test builds a state, calls a function and reads the answer.
 - **It costs nothing to be pure here.** `observe` returns a new top-level dict and a new list per touched task, sharing
   everything else; the per-read cost above includes that copy.
@@ -77,3 +77,16 @@ spec is a value you can diff, replace and ship; the state is plain data in the c
 and the record is robot_msgs' `DiagnosticRecord` (the io-diagnostics record v0's levels: `unknown`, `ok`, `warn`, `error`; STALE
 is derived by the observer, never sent). `Rate` is `FrequencyStatus` with the stamps' own clock and a gap bound; the window is
 seconds, not a count of publishes.
+
+### What came over from ROS (PEP 0003, 2026-12-11)
+
+Three of diagnostic_updater's controls, kept pure:
+
+| ROS 2 diagnostic_updater (and Zach's fork's several updaters) | here |
+|---|---|
+| `FrequencyStatus.tick()`, `TimeStampStatus.tick(stamp)` from any callback | `record(spec, dx_state, task, value, now)` into a task with `source=recorded` (or any task: it shares `observe`'s state) |
+| several `Updater`s, each on its own period | one spec, `Task.tick` names each task's group; `diagnose(..., tick="fast")` judges one group, its rollup over that group |
+| `FunctionDiagnosticTask(name, fn)` | `Check(fn=module_level_function)`, `fn(window)` -> a number against `limits`, a level tuple, a bool or a `Judged` |
+
+Examples: [02 record from anywhere](../gallery/plot_02_record_from_anywhere.md), [03 several ticks](../gallery/plot_03_several_ticks.md),
+[04 a function check](../gallery/plot_04_function_check.md).

@@ -17,15 +17,15 @@ kind has a `limits_from`.
 This one fits a line through the window (least squares from five running sums per bucket) and judges the slope:
 
 ```python
---8<-- "examples/plot_07_custom_task_kind.py:27:64"
+--8<-- "examples/plot_08_custom_task_kind.py:27:64"
 ```
 
 What it printed (a servo held at 50 Cel that starts heating at 4 Cel/min after 60 s):
 
 ```text
---8<-- "docs/outputs/plot_07_custom_task_kind.txt"
+--8<-- "docs/outputs/plot_08_custom_task_kind.txt"
 ```
 
-![the custom trend task warns on the rise](../gallery/images/mkd_glr_plot_07_custom_task_kind_001.png)
+![the custom trend task warns on the rise](../gallery/images/mkd_glr_plot_08_custom_task_kind_001.png)
 
-Full example: [gallery 07](../gallery/plot_07_custom_task_kind.md).
+Full example: [gallery 08](../gallery/plot_08_custom_task_kind.md).

@@ -1,5 +1,5 @@
 """
-04 · Extend the servo spec for a moteus
+07 · Extend the servo spec for a moteus
 =======================================
 
 A part extends its type's standard spec by subclassing it: override a field's default, add fields. Here a moteus gets

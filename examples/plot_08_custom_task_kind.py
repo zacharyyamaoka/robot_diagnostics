@@ -1,5 +1,5 @@
 """
-07 · Write your own task kind: a heating trend
+08 · Write your own task kind: a heating trend
 ==============================================
 
 A task kind is any frozen dataclass with a ``source`` and three pure methods: ``start() -> state``,

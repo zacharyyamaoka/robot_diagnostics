@@ -9,7 +9,8 @@ written once. Headings are the package standard: keep them. The API section is t
 
 Robot diagnostics as pure functions. **Live**, inside a part's component: a spec per robot_msgs reading type (pure data:
 named tasks with thresholds), `observe` on every read into a plain-data `dx_state` the component keeps in its State, and
-`diagnose` only when publishing (a 1 Hz tick), giving robot_msgs `DiagnosticRecord`s. **Offline**: stock checks
+`diagnose` only when publishing (a 1 Hz tick), giving robot_msgs `DiagnosticRecord`s; `record` logs one value from anywhere,
+tasks can be judged on several ticks, and any function can be a check (`Check`). **Offline**: stock checks
 `diagnose(config, data) -> Result` (tracking and stop error, ISO 9283, fidelity, coverage, camera, homing, JTC ...) over runs.
 
 📖 **[Docs](https://zacharyyamaoka.github.io/robot_diagnostics/)** · [Gallery](https://zacharyyamaoka.github.io/robot_diagnostics/gallery/) · [Contract](https://zacharyyamaoka.github.io/robot_diagnostics/explanation/contract/) · [Decisions](https://zacharyyamaoka.github.io/robot_diagnostics/peps/)
@@ -82,9 +83,9 @@ ok bench.j1.fault
 <!-- --8<-- [start:docs-map] -->
 | | |
 |---|---|
-| [Tutorial](https://zacharyyamaoka.github.io/robot_diagnostics/tutorial/) | servo diagnostics in 5 minutes |
-| [Gallery](https://zacharyyamaoka.github.io/robot_diagnostics/gallery/) | 8 runnable examples: servo, camera, thresholds, moteus, like_keras component, replay, custom task, this computer |
-| [How-to](https://zacharyyamaoka.github.io/robot_diagnostics/how-to/) | change thresholds, extend a spec, write a task kind, wire a component, replay offline |
+| [Tutorial](https://zacharyyamaoka.github.io/robot_diagnostics/tutorial/) | log, then compute on a tick: the two calls in a plain loop |
+| [Gallery](https://zacharyyamaoka.github.io/robot_diagnostics/gallery/) | 11 runnable examples: servo, record from anywhere, several ticks, a function check, camera, thresholds, moteus, custom task, replay, this computer, and last a like_keras component |
+| [How-to](https://zacharyyamaoka.github.io/robot_diagnostics/how-to/) | change thresholds, extend a spec, write a task kind, replay offline, wire a like_keras component |
 | [Reference](https://zacharyyamaoka.github.io/robot_diagnostics/reference/) | the API, and every standard spec's tasks and default thresholds, generated from the code |
 | [Explanation](https://zacharyyamaoka.github.io/robot_diagnostics/explanation/) | why: [aggregate fast, compute on publish](https://zacharyyamaoka.github.io/robot_diagnostics/explanation/aggregate-then-compute/), the [contract](https://zacharyyamaoka.github.io/robot_diagnostics/explanation/contract/), the [decisions](https://zacharyyamaoka.github.io/robot_diagnostics/peps/) |
 <!-- --8<-- [end:docs-map] -->

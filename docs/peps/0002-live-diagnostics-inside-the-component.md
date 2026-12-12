@@ -80,7 +80,7 @@ README section.
 
 - A part's diagnostics are its type's spec plus its own fields; a moteus is `class MoteusServoDiagnostics(ServoDiagnostics)`.
 - Offline and live agree by construction: `replay(spec, recording)` runs the same calls and gives the published verdicts word
-  for word (`examples/plot_06_offline_replay.py`, `tests/test_live.py::test_replay_gives_the_verdicts_the_live_component_gave`).
+  for word (`examples/plot_09_offline_replay.py`, `tests/test_live.py::test_replay_gives_the_verdicts_the_live_component_gave`).
 - A fault between two publishes is never missed: `Flags` keeps the worst code per bucket; a cleared code warns for the window.
 - Windows are judged on the caller's clock (`now`); only `Rate` reads the readings' own stamps. In like_keras' eager
   `update()` the clock is 0.0, so a component uses wall time there and publishes every step (robot_components does).
@@ -97,3 +97,6 @@ README section.
   (`Judged.warming_up`, `Rate` with one stamp) and a task on a field the part has never reported (`NotApplicable`, kept in
   `dx_state["seen"]`) keep their `unknown` record and stay out of the rollup; `Heartbeat` / `Staleness` always count. Messages
   show angles in degrees (`tasks.display`). Tests: `tests/test_live.py`, section "what the rollup judges".
+- **2026-12-11** (Zach: "we're going to need much more customization"): `record()` from anywhere, tick groups (`Task.tick`,
+  `diagnose(..., tick=)`) and any function as a `Check`, all additive; the docs now lead with them and show the like_keras
+  component last, as one way to wire it. Recorded in [[0003-more-control-record-ticks-check]].

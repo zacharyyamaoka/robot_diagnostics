@@ -38,4 +38,4 @@ flowchart TB
 | Thresholds | `Limits` and `judge`, the same rule the offline checks use | `src/robot_diagnostics/core.py` |
 | Rollup | A part's one verdict from its tasks (a fail fails it; a warn or a task that could not run warns it) | `src/robot_diagnostics/rollup.py` |
 | Offline checks | `diagnose(config, data) -> Result` over recorded runs; the `analysis` extra | `src/robot_diagnostics/stock/`, `catalog.py` |
-| The component | Yours (like_keras): `dx_state` in State, `observe` every read, `diagnose` on the tick | `examples/plot_05_like_keras_component.py`, robot_components |
+| The component | Yours (like_keras): `dx_state` in State, `observe` every read, `diagnose` on the tick | `examples/plot_11_like_keras_component.py`, robot_components |

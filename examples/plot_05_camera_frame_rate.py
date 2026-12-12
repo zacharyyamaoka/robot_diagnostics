@@ -1,5 +1,5 @@
 """
-02 · A camera's frame rate and a frozen stream
+05 · A camera's frame rate and a frozen stream
 ==============================================
 
 A colour camera streams at 30 fps for 10 s, then its driver keeps handing back the same frame (the stamp stops moving)

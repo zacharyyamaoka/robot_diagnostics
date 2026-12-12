@@ -1,5 +1,5 @@
 """
-08 · This computer, as a part
+10 · This computer, as a part
 =============================
 
 ``ComputerDiagnostics`` reads a robot_msgs ``Metrics`` carrying ``cpu_percent``, ``memory_percent``,

@@ -1,12 +1,12 @@
 """
-06 · Replay a recording offline: the same verdicts as live
+09 · Replay a recording offline: the same verdicts as live
 ==========================================================
 
 What a part said live can be re-derived from its recorded reads: ``replay`` runs the same ``observe`` on every reading and
 the same ``diagnose`` on the same 1 Hz tick, so an offline run of the same spec gives the verdicts the component published,
 word for word. Change the spec (a threshold, a new task) and the replay says what the part *would* have said.
 
-The run: the component of example 05 on driver_moteus' twin, its board warming 3 Cel/s, recorded by like_keras' data
+The run: the component of example 11 on driver_moteus' twin, its board warming 3 Cel/s, recorded by like_keras' data
 recorder (an in-memory backend here; MCAP on a robot). Then the recorded ``current_state`` reads are replayed twice: with
 the same spec, and with a spec rated 10 Cel hotter.
 """

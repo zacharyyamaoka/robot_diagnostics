@@ -5,7 +5,7 @@ tick (`dx_hz`, 1 Hz) calls `diagnose`, sends the rollup on its `diagnostics` por
 never imports like_keras; this is your component (robot_components' `PartComponent` does the same for every part).
 
 ```python
---8<-- "examples/plot_05_like_keras_component.py:40:71"
+--8<-- "examples/plot_11_like_keras_component.py:40:71"
 ```
 
 - **Where `now` comes from:** `self.now()`, the step's scheduled time (logical under lockstep, epoch in real time). In
@@ -19,9 +19,9 @@ never imports like_keras; this is your component (robot_components' `PartCompone
 What it printed (the moteus twin warming 3 Cel/s, 10 s at 50 Hz in lockstep, then a get/set-state round trip):
 
 ```text
---8<-- "docs/outputs/plot_05_like_keras_component.txt"
+--8<-- "docs/outputs/plot_11_like_keras_component.txt"
 ```
 
-![observe at 50 Hz, diagnose at 1 Hz](../gallery/images/mkd_glr_plot_05_like_keras_component_001.png)
+![observe at 50 Hz, diagnose at 1 Hz](../gallery/images/mkd_glr_plot_11_like_keras_component_001.png)
 
-Full example: [gallery 05](../gallery/plot_05_like_keras_component.md).
+Full example: [gallery 11](../gallery/plot_11_like_keras_component.md).

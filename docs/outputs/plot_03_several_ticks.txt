@@ -1,0 +1,8 @@
+tick groups: ('fast', 'slow')
+fast: 300 publishes, fault 33 at 12.00 s reached the fast rollup at 12.00 s
+slow t =    0 s  pass  min 45, max 45, mean 45, std 0 Cel over 1 readings in the last 10 s
+slow t =    5 s  pass  min 45, max 47.5, mean 46.25, std 0.7246 Cel over 251 readings in the last 10 s
+slow t =   10 s  pass  min 45.5, max 50, mean 47.75, std 1.302 Cel over 451 readings in the last 10 s
+slow t =   15 s  pass  min 48, max 52.5, mean 50.25, std 1.302 Cel over 451 readings in the last 10 s
+slow t =   20 s  pass  min 50.5, max 55, mean 52.75, std 1.302 Cel over 451 readings in the last 10 s
+slow t =   25 s  warn  min 53, max 57.5, mean 55.25, std 1.302 Cel over 451 readings in the last 10 s (mean 55.25 Cel out of warn [none, 55], error [none, 65] Cel)

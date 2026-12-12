@@ -1,5 +1,5 @@
 """
-03 · Change a threshold for your part
+06 · Change a threshold for your part
 =====================================
 
 A spec is pure data, so a threshold is changed the way any frozen dataclass is: ``dataclasses.replace``. The same 20 s

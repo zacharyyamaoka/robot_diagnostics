@@ -4,7 +4,7 @@ Subclass the type's standard spec. Override a field to change its task (a fault-
 tasks your part has and the type does not. Field order is the record order; the inherited heartbeat stays first.
 
 ```python
---8<-- "examples/plot_04_extend_for_moteus.py:31:47"
+--8<-- "examples/plot_07_extend_for_moteus.py:31:47"
 ```
 
 - `Flags` classifies a fault code by a table: `ok` codes, `warn` / `error` codes or inclusive `(low, high)` ranges, and
@@ -17,10 +17,10 @@ tasks your part has and the type does not. Field order is the record order; the 
 What it printed (driver_moteus' firmware twin, supply sagging 36 to 27 V):
 
 ```text
---8<-- "docs/outputs/plot_04_extend_for_moteus.txt"
+--8<-- "docs/outputs/plot_07_extend_for_moteus.txt"
 ```
 
-![the bus voltage with the moteus spec's verdicts](../gallery/images/mkd_glr_plot_04_extend_for_moteus_001.png)
+![the bus voltage with the moteus spec's verdicts](../gallery/images/mkd_glr_plot_07_extend_for_moteus_001.png)
 
 The voltage band is the catalog's *proposed* 30 to 45 V, so below 30 V it warns with a `Proposed` code and never fails.
-Full example: [gallery 04](../gallery/plot_04_extend_for_moteus.md).
+Full example: [gallery 07](../gallery/plot_07_extend_for_moteus.md).

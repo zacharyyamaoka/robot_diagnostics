@@ -1,0 +1,6 @@
+t =    8 s  ok                                 | plan rate: rate 10 Hz; 10 Hz over 19 intervals, longest gap 0.1 s in the last 2 s
+t =   10 s  warn  PlanTime.MaxAboveWarnLimit   | plan rate: rate 10 Hz; 10 Hz over 18 intervals, longest gap 0.1 s in the last 2 s
+t =   12 s  warn  PlanRate.BelowWarnLimit      | plan rate: rate 5.556 Hz; 5.556 Hz over 10 intervals, longest gap 0.18 s in the last 2 s
+t =   14 s  warn  PlanRate.BelowWarnLimit      | plan rate: rate 5.556 Hz; 5.556 Hz over 10 intervals, longest gap 0.18 s in the last 2 s
+t =   16 s  warn  PlanRate.BelowWarnLimit      | plan rate: rate 5.556 Hz; 5.556 Hz over 10 intervals, longest gap 0.18 s in the last 2 s
+t =   18 s  ok                                 | plan rate: rate 10 Hz; 10 Hz over 18 intervals, longest gap 0.1 s in the last 2 s
