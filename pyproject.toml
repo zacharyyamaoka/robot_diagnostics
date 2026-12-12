@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "robot-diagnostics"
-version = "0.4.1"
+version = "0.5.0"
 description = "Robot diagnostics as pure functions: metrics (robot_metrics stats) updated from anywhere, computed when you publish, judged by gates; live per robot_msgs reading type and offline (diagnose(config, data) -> Result)."
 readme = "README.md"
 authors = [{ name = "Zach Yamaoka" }]
@@ -34,7 +34,8 @@ classifiers = [
 # Our own modules still reach numpy through the lazy ``_numpy`` shim, so nothing here needs it declared.
 # WHY >=0.3.0: robot_metrics 0.3.0 hands its gates (Objective, Gate, highest_passing, pendulum_gates) to robot_diagnostics.scorecard.
 # WHY >=0.4.0: the stock checks use its 0.4.0 names (TrackingError, StopError, ErrorCodePercent; robot_metrics PEP 0004).
-dependencies = ["robot-msgs>=0.34.0", "robot-metrics>=0.4.0"]
+# WHY >=0.5.0: Diagnostics is a robot_metrics Metrics holder and its stats hold their own state (robot_metrics PEP 0005).
+dependencies = ["robot-msgs>=0.34.0", "robot-metrics>=0.5.0"]
 
 [project.optional-dependencies]
 # WHY `analysis` (2026-12-10, PEP 0002): what the offline batch checks (stock.*) compute with beyond the runtime dependencies

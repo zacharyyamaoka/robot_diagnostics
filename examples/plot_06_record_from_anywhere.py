@@ -3,7 +3,7 @@
 ========================================================
 
 Not everything worth watching is a reading. A planner callback, a publisher, a loop that never calls ``read``: each can
-log one value into one named task with ``update_metric(spec, dx_state, task, value, now)`` (the pure version of ROS
+log one value into one named metric with ``dx.plan_time.update(value, now)`` (the stateful version of ROS
 diagnostic_updater's ``FrequencyStatus.tick()``). A task with ``source=recorded`` is fed by ``update_metric`` only, so ``update``
 never counts it twice; a spec may mix both, and the 1 Hz ``diagnose`` judges them together.
 
@@ -19,9 +19,10 @@ from robot_msgs.control import ServoState
 from robot_msgs.std import Header
 
 from robot_diagnostics import Limits
-from robot_diagnostics.live import BoxChart, Rate, ServoDiagnostics, diagnose, initial_state, update, update_metric, recorded
+from robot_diagnostics.live import BoxChart, Rate, ServoDiagnostics, recorded
 
 
+# --8<-- [start:loop]
 @dataclasses.dataclass(frozen=True)
 class PlannedServoDiagnostics(ServoDiagnostics):
     # fed by update_metric() from the planner callback, never by update()
@@ -36,24 +37,24 @@ def servo_reading(t: float) -> ServoState:
                       fault=np.array([0]), header=Header(stamp=t))
 
 
-spec = PlannedServoDiagnostics()
-dx_state = initial_state(spec)
+dx = PlannedServoDiagnostics()
 plans, ticks = [], []  # (t, plan time) per plan; (t, rollup, plan_rate, plan_time) per 1 Hz tick
 next_plan, next_tick = 0.0, 0.0
 for i in range(int(25 * 50)):
     now = i / 50
-    dx_state = update(spec, dx_state, servo_reading(now), now)  # the servo: every read
+    dx.update(servo_reading(now), now)  # the servo: every read
     if now >= next_plan - 1e-9:  # the planner callback, somewhere else in the program
         struggling = 10.0 <= now < 16.0
         took = 0.045 if struggling else 0.008
-        dx_state = update_metric(spec, dx_state, "plan_rate", now, now)  # its stamp: the rate
-        dx_state = update_metric(spec, dx_state, "plan_time", took, now)  # how long it took
+        dx.plan_rate.update(now, now)  # one metric, from anywhere: its stamp, for the rate
+        dx.plan_time.update(took, now)  # how long it took
         plans.append((now, took))
         next_plan = now + (1 / 6 if struggling else 0.1)
     if now >= next_tick - 1e-9:  # the 1 Hz dx tick
-        records = {record.path.rsplit(".", 1)[-1]: record for record in diagnose(spec, dx_state, now, path="cell.j1")}
+        records = {record.path.rsplit(".", 1)[-1]: record for record in dx.diagnose(now, path="cell.j1")}
         ticks.append((now, records["j1"], records["plan_rate"], records["plan_time"]))
         next_tick = now + 1.0
+# --8<-- [end:loop]
 
 for now, rollup, rate, took in ticks[8:20:2]:
     print(f"t = {now:4.0f} s  {rollup.level:5s} {rollup.code:28s} | {rate.message}")

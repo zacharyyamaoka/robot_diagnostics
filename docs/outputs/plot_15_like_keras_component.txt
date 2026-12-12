@@ -10,5 +10,5 @@ t =  7.00 s  warn  Temperature.MaxAboveWarnLimit      bench.servo diagnostics: 4
 t =  8.00 s  warn  Temperature.MaxAboveWarnLimit      bench.servo diagnostics: 4 of 5 checks pass; temperature warn (Temperature.MaxAboveWarnLimit)
 t =  9.00 s  warn  Temperature.MaxAboveWarnLimit      bench.servo diagnostics: 4 of 5 checks pass; temperature warn (Temperature.MaxAboveWarnLimit)
 health (the diagnostics rollup: like_keras gives a component no health port of its own, A75): warn Temperature.MaxAboveWarnLimit
-dx_state: 14620 bytes of JSON, 500 readings folded in
+dx_state: 14908 bytes of JSON, 500 readings folded in
 same diagnostics after the round trip: True

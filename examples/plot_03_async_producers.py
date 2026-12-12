@@ -3,7 +3,7 @@
 =================================================================
 
 Updates can come from anywhere: a read loop thread, a planner callback thread, an asyncio task. Each producer keeps its
-**own** state (no lock on the hot path); the publisher **merges** them at compute time with ``merge_states``. That is safe
+**own** holder (no lock on the hot path); the publisher **merges** them at compute time with ``merged.merge(side)``. That is safe
 because every metric's state is a value with a ``merge`` (the same contract as ``robot_metrics``' run metrics).
 
 Here a reader thread updates the servo's metrics at 50 Hz, a callback thread logs a planner's latency, and an asyncio task
@@ -19,10 +19,10 @@ import numpy as np
 from robot_msgs.control import ServoState
 from robot_msgs.std import Header
 
-from robot_diagnostics.live import (BoxChart, Gates, LiveDiagnostics, Rate, ServoDiagnostics, at_least, at_most, compute, diagnose,
-                                    initial_state, merge_states, recorded, update_metric)
+from robot_diagnostics.live import BoxChart, Gates, Rate, ServoDiagnostics, at_least, at_most, recorded
 
 
+# --8<-- [start:producers]
 @dataclasses.dataclass(frozen=True)
 class CellDiagnostics(ServoDiagnostics):
     plan_latency: BoxChart | None = BoxChart(source=recorded, unit="s", title="plan latency")   # fed by update_metric only
@@ -30,11 +30,10 @@ class CellDiagnostics(ServoDiagnostics):
     gates: Gates = ServoDiagnostics.gates | {"plan_latency.p95": at_most(0.05, warn=0.02), "camera_rate": at_least(15.0, warn=27.0)}
 
 
-spec = CellDiagnostics()
 SECONDS = 10.0
 
 
-def reader(holder: LiveDiagnostics) -> None:
+def reader(holder: CellDiagnostics) -> None:
     rng = np.random.default_rng(1)
     for i in range(int(SECONDS * 50)):
         t = i / 50
@@ -42,36 +41,37 @@ def reader(holder: LiveDiagnostics) -> None:
                                  voltage=np.array([24.0]), fault=np.array([0]), header=Header(stamp=t)), t)
 
 
-def planner(holder: LiveDiagnostics) -> None:
+def planner(holder: CellDiagnostics) -> None:
     rng = np.random.default_rng(2)
     for i in range(int(SECONDS * 10)):
-        holder.update_metric("plan_latency", float(rng.gamma(4.0, 0.003)), i / 10)
+        holder.plan_latency.update(float(rng.gamma(4.0, 0.003)), i / 10)   # one metric, from anywhere
 
 
-async def camera() -> dict:
-    state = initial_state(spec)
+async def camera(holder: CellDiagnostics) -> None:
     for i in range(int(SECONDS * 30)):
-        state = update_metric(spec, state, "camera_rate", i / 30, i / 30)
+        holder.camera_rate.update(i / 30, i / 30)
         await asyncio.sleep(0)  # yield to the event loop, as a frame callback would
-    return state
 
 
-servo_side, planner_side = LiveDiagnostics(spec), LiveDiagnostics(spec)
+servo_side, planner_side, camera_side = CellDiagnostics(), CellDiagnostics(), CellDiagnostics()   # one holder per producer
 threads = [threading.Thread(target=reader, args=(servo_side,)), threading.Thread(target=planner, args=(planner_side,))]
 for thread in threads:
     thread.start()
-camera_state = asyncio.run(camera())
+asyncio.run(camera(camera_side))
 for thread in threads:
     thread.join()
 
 now = SECONDS - 0.02
-merged = merge_states(spec, servo_side.state, planner_side.state, camera_state)
-numbers = compute(spec, merged, now)
+merged = CellDiagnostics()
+for side in (servo_side, planner_side, camera_side):
+    merged.merge(side)                      # each producer's state, merged at compute time
+numbers = merged.compute(now)
+# --8<-- [end:producers]
 for name in ("temperature", "plan_latency", "camera_rate"):
-    counts = [compute(spec, state, now)[name].n for state in (servo_side.state, planner_side.state, camera_state)]
+    counts = [side.compute(now)[name].n for side in (servo_side, planner_side, camera_side)]
     print(f"{name:13s} n per producer {counts}  merged n {numbers[name].n:4d}  value {numbers[name].value:.4g} "
           f"{numbers[name].unit}")
-rollup = diagnose(spec, merged, now, path="cell.j1", computed=numbers)[0]
+rollup = merged.diagnose(now, path="cell.j1")[0]
 print(f"rollup: {rollup.level} {rollup.message}")
 
 figure, axes = plt.subplots(figsize=(8, 4.5))
@@ -79,7 +79,7 @@ producers = ["reader thread", "planner thread", "asyncio camera", "merged"]
 names = ["temperature", "plan_latency", "camera_rate"]
 width = 0.25
 for k, name in enumerate(names):
-    counts = [compute(spec, state, now)[name].n for state in (servo_side.state, planner_side.state, camera_state, merged)]
+    counts = [side.compute(now)[name].n for side in (servo_side, planner_side, camera_side, merged)]
     axes.bar(np.arange(len(producers)) + (k - 1) * width, counts, width, label=name)
 axes.set_xticks(range(len(producers)), producers)
 axes.set(ylabel="values in the 10 s window", title="Each producer fills its own state; merge at compute")

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 — 2026-12-12
+
+- **A spec is a robot_metrics `Metrics` holder plus gates, and holds its own state** (PEP 0005; Zach, 2026-12-12: "each
+  metric has a metric.state so then you can easily batch set and get the state from all the metrics"; "Diagnostics basically
+  uses the stats and metrics to make its own diagnostics metrics"). `dx = ServoDiagnostics(); dx.update(reading)` (each
+  metric reads its source and updates its own state; `now` defaults to the reading's stamp), `dx.temperature.update(71.2, now)`
+  from anywhere, `dx.compute()`, `dx.diagnose(path=)`, `dx.get_state()` / `dx.set_state()` (the dx-state/2 dict: a component's
+  State holds it), `dx.merge(other)`, and `ServoDiagnostics()(readings)` offline in one call. Each spec copies its metrics, so
+  two parts never share a state. A stock part overrides only its gates.
+- **Unchanged:** the pure engine (`update(spec, dx_state, reading, now)`, `compute`, `judge`, `diagnose`, `merge_states`,
+  `replay`) and every record it makes; the methods run it (the gallery's printed outputs are byte for byte the same).
+- **Deprecated:** `LiveDiagnostics` (warns; the spec is the holder).
+- Needs robot-metrics >= 0.5.0. Docs: domain model and system diagram on the two layers, gallery 02-06 and 15 on the stateful
+  face.
+
 ## 0.4.1 — 2026-12-12
 
 - **robot-metrics 0.4.0's names** (its PEP 0004; Zach, 2026-12-12): the stock checks compute through `TrackingError`

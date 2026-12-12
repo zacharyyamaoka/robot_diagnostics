@@ -427,7 +427,8 @@ def replay(spec: Diagnostics, readings: Iterable[Any], *, path: str = "", dx_hz:
 
 
 class LiveDiagnostics:
-    """The stateful holder over the pure functions, for code that would rather not thread ``dx_state`` through:
+    """Deprecated (0.5.0: a ``Diagnostics`` spec holds its own state: ``dx.update(reading)``, ``dx.get_state()``). The stateful
+    holder over the pure functions, for code that would rather not thread ``dx_state`` through:
     ``dx.update(reading, now)``, ``dx.update_metric(name, value, now)`` from anywhere, ``dx.compute(now)``,
     ``dx.diagnose(now, path=)``; ``dx.state`` out and in (a like_keras component's get/set state).
 
@@ -436,6 +437,10 @@ class LiveDiagnostics:
     each thread its own holder and ``merged`` them at compute time."""
 
     def __init__(self, spec: Diagnostics, state: dict[str, Any] | None = None, *, lock: bool = False) -> None:
+        import warnings
+
+        warnings.warn("LiveDiagnostics is deprecated (robot-diagnostics 0.5.0, PEP 0005): a spec holds its own state, so call "
+                      "dx.update(reading) / dx.compute() / dx.get_state() on it", DeprecationWarning, stacklevel=2)
         self.spec = spec
         self.state = initial_state(spec) if state is None else state
         self._lock = threading.Lock() if lock else None

@@ -28,7 +28,11 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass, field
+import time
+from collections.abc import Mapping
 from typing import Any, Iterator
+
+from robot_metrics import Metrics
 
 from ..core import Thresholds
 from ..rollup import RollupConfig
@@ -43,12 +47,31 @@ STALE_ERROR_S = 5.0
 GAP_FACTOR = 3.0
 
 
+_UNSET: Any = object()
+
+
 @dataclass(frozen=True)
-class Diagnostics:
-    """The base of every spec: a heartbeat (his auto-created ``component_heartbeat``: is the part still answering), which reading
-    of a multi-member message to read (``member``: a ServoState of several servos), how the metrics roll up into the part's one
-    verdict (``rollup``: stock.rollup's rule; a gate that could not run makes it warn, never pass), and the ``gates``: one
-    block keyed ``"<metric>"`` / ``"<metric>.<reading>"`` (a gate on a metric the spec does not have, or turned off, is unused)."""
+class Diagnostics(Metrics):
+    """The base of every spec: a robot_metrics ``Metrics`` holder (its fields are metrics) plus the ``gates`` that judge them
+    and the ``rollup`` that makes the part's one verdict. A heartbeat (his auto-created ``component_heartbeat``: is the part
+    still answering), which reading of a multi-member message to read (``member``: a ServoState of several servos), how the
+    metrics roll up (``rollup``: stock.rollup's rule; a gate that could not run makes it warn, never pass), and the ``gates``:
+    one block keyed ``"<metric>"`` / ``"<metric>.<reading>"`` (a gate on a metric the spec does not have, or turned off, is
+    unused).
+
+    It holds its own state (robot-diagnostics 0.5.0, PEP 0005; Zach, 2026-12-12: "each metric has a metric.state so then you
+    can easily batch set and get the state from all the metrics"):
+
+        dx = ServoDiagnostics()
+        dx.update(reading)                 # every metric reads its source and updates only its own state
+        dx.temperature.update(71.2, now)   # or one metric, from anywhere
+        snapshot = dx.get_state()          # the dx-state/2 dict: a like_keras component's State holds it
+        dx.set_state(snapshot)
+        dx.compute()                       # {metric: StatResult}; dx.diagnose(path=...) -> DiagnosticRecords
+        ServoDiagnostics()(readings)       # offline: a recorded run in one call
+
+    The pure functions (``update(spec, dx_state, reading, now)``, ``diagnose`` ...) stay and give the same answers: the methods
+    run them. Each spec makes its own copies of its metrics, so two parts built from one spec class never share a state."""
 
     heartbeat: Heartbeat | None = Heartbeat()
     member: int = 0
@@ -63,6 +86,10 @@ class Diagnostics:
             if value is not None and is_metric(value):
                 yield spec_field.name, value
 
+    def named_metrics(self, prefix: str = "") -> Iterator[tuple[str, Any]]:
+        for name, value in self.metrics():
+            yield prefix + name, value
+
     def tasks(self) -> Iterator[tuple[str, Any]]:
         """Deprecated name of ``metrics`` (PEP 0004)."""
 
@@ -70,9 +97,124 @@ class Diagnostics:
 
     def with_gates(self, changes: Any) -> Diagnostics:
         """This spec with some gates replaced or added (None removes one): ``spec.with_gates({"temperature.max": at_most(80)})``.
-        Pure: a new spec."""
+        Pure: a new spec (with empty states)."""
 
         return dataclasses.replace(self, gates=self.gates | changes)
+
+    # ---- the stateful face: a robot_metrics Metrics holder, over the dx-state/2 shape -------------------------------------
+    def _holder(self) -> dict:
+        extra = self.__dict__.get("_dx", _UNSET)
+        if extra is _UNSET:
+            extra = {"readings": 0, "t": None, "seen": [], "tasks": {}}
+            object.__setattr__(self, "_dx", extra)
+        return extra
+
+    def get_state(self) -> dict[str, Any]:
+        """Every metric's state at once, as the dx-state/2 dict the pure functions read (plain JSON-safe data)."""
+
+        from .engine import SCHEMA
+
+        extra = self._holder()
+        states = {}
+        for name, metric in self.metrics():
+            states[name] = metric.get_state() if hasattr(metric, "get_state") else extra["tasks"].get(name, metric.start())
+        return {"schema": SCHEMA, "readings": extra["readings"], "t": extra["t"], "metrics": states,
+                "seen": list(extra["seen"])}
+
+    def set_state(self, dx_state: Mapping[str, Any]) -> None:
+        """Put back a dx_state (``get_state``'s, or one the pure functions made); a dx-state/1 starts every metric again."""
+
+        from .engine import _states
+
+        states = _states(dx_state)
+        extra = self._holder()
+        extra.update(readings=dx_state.get("readings", 0), t=dx_state.get("t"),
+                     seen=list(dx_state.get("seen") or []), tasks={})
+        for name, metric in self.metrics():
+            if hasattr(metric, "set_state"):
+                if name in states:
+                    metric.set_state(states[name])
+                else:
+                    metric.reset()
+            elif name in states:
+                extra["tasks"][name] = states[name]
+
+    def reset(self) -> None:
+        for _, metric in self.metrics():
+            if hasattr(metric, "reset"):
+                metric.reset()
+        object.__setattr__(self, "_dx", {"readings": 0, "t": None, "seen": [], "tasks": {}})
+
+    def _clock(self, reading: Any, now: float | None) -> float:
+        if now is not None:
+            return float(now)
+        stamp = getattr(getattr(reading, "header", None), "stamp", None)
+        return float(stamp) if stamp is not None else time.time()
+
+    def _now(self, now: float | None) -> float:
+        if now is not None:
+            return float(now)
+        t = self._holder()["t"]
+        return float(t) if t is not None else time.time()
+
+    def update(self, reading: Any, now: float | None = None) -> None:  # type: ignore[override]
+        """Add one whole reading: every metric reads its ``source`` and updates its own state. ``now`` defaults to the
+        reading's ``header.stamp`` (else the wall clock)."""
+
+        from . import engine
+
+        self.set_state(engine.update(self, self.get_state(), reading, self._clock(reading, now)))
+
+    def update_metric(self, name: str, value: Any, now: float | None = None) -> None:
+        """One value into the metric named ``name``, from any code path (``dx.temperature.update(value, now)`` alike)."""
+
+        from . import engine
+
+        self.set_state(engine.update_metric(self, self.get_state(), name, value, time.time() if now is None else now))
+
+    def close(self) -> None:
+        """Nothing to close: a live diagnostic has no run boundary."""
+
+    def compute(self, now: float | None = None, *, tick: str | None = None) -> dict[str, Any]:  # type: ignore[override]
+        """``{metric: StatResult}`` at ``now`` (default: the last update's clock): the numbers, no verdicts."""
+
+        from . import engine
+
+        return engine.compute(self, self.get_state(), self._now(now), tick=tick)
+
+    def judge(self, now: float | None = None, path: str = "", *, tick: str | None = None) -> list:
+        """The gates' verdicts: the rollup's ``Result`` first, then one per metric."""
+
+        from . import engine
+
+        return engine.judge(self, self.get_state(), self._now(now), path, tick=tick)
+
+    def diagnose(self, now: float | None = None, path: str = "", **kwargs: Any) -> list:
+        """``judge`` as robot_msgs ``DiagnosticRecord``s, the rollup first (``path`` is the part's)."""
+
+        from . import engine
+
+        return engine.diagnose(self, self.get_state(), self._now(now), path, **kwargs)
+
+    def merge(self, other: Any) -> None:  # type: ignore[override]
+        """Another producer's state (a ``Diagnostics`` of the same spec, or its ``get_state``) merged into this one."""
+
+        from . import engine
+
+        state = other.get_state() if isinstance(other, Diagnostics) else other
+        self.set_state(engine.merge_states(self, self.get_state(), state))
+
+    def __call__(self, readings: Any, *, now: Any = None) -> dict[str, Any]:  # type: ignore[override]
+        """Offline in one line: every reading of a recorded run through a fresh copy of this spec, then ``compute`` at the
+        last reading. ``now(reading)`` is the clock (default: each reading's ``header.stamp``). Pure: this spec's own state
+        is not touched."""
+
+        copy = self.fresh()
+        last = None
+        for reading in readings:
+            last = self._clock(reading, None if now is None else now(reading))
+            copy.update(reading, last)
+        return copy.compute(last)
 
 
 # ==================================================================================================== servo

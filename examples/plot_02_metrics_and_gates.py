@@ -7,8 +7,8 @@ reading) and adds **gates**: one block keyed ``"<metric>.<reading>"``. A gate ju
 ``Thresholds`` (``at_most``, ``at_least``) or your own function; a metric without a gate is still tracked and shown, it
 just never rolls up into the part's verdict (``voltage`` below).
 
-``update`` takes the whole reading (every metric reads its source), ``compute`` gives the numbers, ``diagnose`` lets the gates
-judge them and returns the records, rollup first. A part tunes only its gates: ``spec.with_gates({...})``.
+The spec holds its own state: ``dx.update(reading)`` takes the whole reading (every metric reads its source),
+``dx.compute()`` gives the numbers, ``dx.diagnose()`` lets the gates judge them and returns the records, rollup first. A part tunes only its gates: ``dx.with_gates({...})``.
 """
 
 import dataclasses
@@ -18,10 +18,10 @@ import numpy as np
 from robot_msgs.control import ServoState
 from robot_msgs.std import Header
 
-from robot_diagnostics.live import (BoxChart, Diagnostics, Gates, Rate, at_least, at_most, compute, diagnose, initial_state,
-                                    update)
+from robot_diagnostics.live import BoxChart, Diagnostics, Gates, Rate, at_least, at_most
 
 
+# --8<-- [start:spec]
 @dataclasses.dataclass(frozen=True)
 class BenchServo(Diagnostics):
     temperature: BoxChart | None = BoxChart(source="temperature", unit="Cel")
@@ -41,24 +41,24 @@ def servo(t: float, board: float) -> ServoState:
                       fault=np.array([0]), header=Header(stamp=t))
 
 
-spec = BenchServo()
-tuned = spec.with_gates({"temperature.max": at_most(80.0, warn=72.0), "temperature.p95": None})   # a hotter-rated board
+dx = BenchServo()
+tuned = dx.with_gates({"temperature.max": at_most(80.0, warn=72.0), "temperature.p95": None})   # a hotter-rated board
 rng = np.random.default_rng(1)
-dx, dx_tuned = initial_state(spec), initial_state(tuned)
 ticks = []
 for i in range(60 * 50):
     t = i / 50
     reading = servo(t, 38.0 + 30.0 * (1.0 - np.exp(-t / 25.0)) + rng.normal(0.0, 0.3))
-    dx, dx_tuned = update(spec, dx, reading, t), update(tuned, dx_tuned, reading, t)
+    dx.update(reading, t)
+    tuned.update(reading, t)
     if i % 50 == 0:
-        numbers = compute(spec, dx, t)
-        ticks.append((t, numbers["temperature"]["max"], diagnose(spec, dx, t, path="bench.j1", computed=numbers)[0],
-                      diagnose(tuned, dx_tuned, t, path="bench.j1")[0]))
+        ticks.append((t, dx.compute(t)["temperature"].max, dx.diagnose(t, path="bench.j1")[0],
+                      tuned.diagnose(t, path="bench.j1")[0]))
+# --8<-- [end:spec]
 
 for t, hottest, rollup, rolled in ticks[10::10]:
     print(f"t = {t:4.0f} s  max {hottest:5.1f} Cel  stock: {rollup.level:5s} {rollup.code:32s} tuned: {rolled.level}")
 print()
-for record in diagnose(spec, dx, ticks[-1][0], path="bench.j1"):
+for record in dx.diagnose(ticks[-1][0], path="bench.j1"):
     print(f"{record.level:7s} {record.path:22s} {record.code:30s}")
 
 colors = {"ok": "#2e7d32", "warn": "#f9a825", "error": "#c62828", "unknown": "#757575"}

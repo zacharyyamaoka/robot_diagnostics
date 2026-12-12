@@ -2,7 +2,8 @@
 15 · Diagnostics inside a like_keras component, on a 1 Hz dx tick
 =================================================================
 
-The standard wiring (PEP 0002): the part's component keeps ``dx_state`` in its ``State``, calls ``update`` on every read,
+The standard wiring (PEP 0002, 0005): the part's component holds its own copy of the spec, calls ``dx.update`` on every read and
+keeps ``dx.get_state()`` in its ``State``,
 and once a second (``dx_hz``) calls ``diagnose`` and publishes the rollup on its ``diagnostics`` port, which is the
 part's health (like_keras A75: a component has no health port but its own). like_keras is not a dependency of robot_diagnostics: the component is yours (here, 30
 lines), the library is three pure functions.
@@ -33,9 +34,10 @@ from robot_msgs.std import DiagnosticRecord  # noqa: E402
 
 from driver_moteus.part import MoteusServoPart  # noqa: E402
 
-from robot_diagnostics import ServoDiagnostics, diagnose, initial_state, update  # noqa: E402
+from robot_diagnostics import ServoDiagnostics, diagnose  # noqa: E402
 
 
+# --8<-- [start:component]
 class ServoPart(lk.Component):
     """One servo on ports, its driver inside, its diagnostics inside: update every read, diagnose on the dx tick."""
 
@@ -56,17 +58,22 @@ class ServoPart(lk.Component):
     def __init__(self, driver: Any = None, config: Any = None, **params: Any) -> None:
         super().__init__(config, **params)
         self.__dict__["driver"] = driver
+        self.__dict__["dx"] = self.config.dx.fresh()  # this part's own diagnostics: a copy of the spec, holding its state
 
     def forward(self, set_state):
         if set_state is not None:
             self.driver.command(set_state)
-        reading, now, spec = self.driver.read(), self.now(), self.config.dx
-        self.state.dx_state = update(spec, self.state.dx_state or initial_state(spec), reading, now)  # every read
+        reading, now, dx = self.driver.read(), self.now(), self.dx
+        if self.state.dx_state and self.state.dx_state is not self.__dict__.get("dx_out"):
+            dx.set_state(self.state.dx_state)  # the State was set from outside (a restore): load it
+        dx.update(reading, now)  # every read: each metric updates its own state
+        self.state.dx_state = self.__dict__["dx_out"] = dx.get_state()  # the State holds dx.get_state()
         if self.state.dx_tick_at is not None and now - self.state.dx_tick_at < 1.0 / self.config.dx_hz:
             return reading, None  # no dx tick this step: nothing computed, nothing sent
         self.state.dx_tick_at = now
-        records = diagnose(spec, self.state.dx_state, now, path=path(self), expected_period_s=1.0 / self.config.dx_hz)
+        records = dx.diagnose(now, path=path(self), expected_period_s=1.0 / self.config.dx_hz)
         return reading, records[0]
+# --8<-- [end:component]
 
 
 class HeatingServo(MoteusServoPart):

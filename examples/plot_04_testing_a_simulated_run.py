@@ -18,7 +18,7 @@ import numpy as np
 from robot_msgs.control import ServoState
 from robot_msgs.std import Header
 
-from robot_diagnostics.live import ServoDiagnostics, compute, judge, initial_state, update
+from robot_diagnostics.live import ServoDiagnostics
 
 # The stock servo spec, with every metric over the whole run instead of a 10 s live window
 RUN_SPEC = dataclasses.replace(ServoDiagnostics(), **{name: dataclasses.replace(metric, window_s=None)
@@ -35,11 +35,11 @@ def simulate_servo(seconds: float = 120.0, ambient: float = 30.0, rise: float = 
 
 
 def judged(readings: list[ServoState]) -> dict:
-    state = initial_state(RUN_SPEC)
+    numbers = RUN_SPEC(readings)               # offline, one call: every reading, then compute (RUN_SPEC keeps no state)
+    dx = RUN_SPEC.fresh()
     for reading in readings:
-        state = update(RUN_SPEC, state, reading, reading.header.stamp)
-    end = readings[-1].header.stamp
-    return {record.subject.rsplit(".", 1)[-1]: record for record in judge(RUN_SPEC, state, end, "sim.j1")}, compute(RUN_SPEC, state, end)
+        dx.update(reading)                     # the same, a reading at a time, to judge it
+    return {record.subject.rsplit(".", 1)[-1]: record for record in dx.judge(path="sim.j1")}, numbers
 
 
 def test_the_servo_stays_cool_and_reads_at_rate(readings: list[ServoState]) -> None:

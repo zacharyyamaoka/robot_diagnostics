@@ -2,9 +2,9 @@
 05 · Servo diagnostics in 5 minutes
 ===================================
 
-A servo heats up from 45 to 75 Cel over 30 s while it is read at 50 Hz. Every read is folded into ``dx_state``
-(``update``: cheap, no statistics); once a second the diagnostics are computed (``diagnose``) and the part's verdict
-is read off the rollup. The temperature task judges the last 10 s: it warns once their mean passes 55 Cel or their max
+A servo heats up from 45 to 75 Cel over 30 s while it is read at 50 Hz. The spec holds its own state: every read goes in with
+``dx.update(reading)`` (cheap, no statistics); once a second ``dx.diagnose()`` computes, judges and returns the records, and
+the part's verdict is read off the rollup. The temperature task judges the last 10 s: it warns once their mean passes 55 Cel or their max
 60 Cel, and fails at a mean of 65 or a max of 70 (the catalog's board-temperature limits, Zach's own numbers). The first
 tick warns: one reading is not yet a read rate, and a check that could not run is never ok.
 """
@@ -14,7 +14,7 @@ import numpy as np
 from robot_msgs.control import ServoState
 from robot_msgs.std import Header
 
-from robot_diagnostics import ServoDiagnostics, diagnose, initial_state, update
+from robot_diagnostics import ServoDiagnostics
 
 READ_HZ, SECONDS = 50.0, 30.0
 
@@ -26,17 +26,18 @@ def servo_reading(t: float) -> ServoState:
                       header=Header(stamp=t))
 
 
-spec = ServoDiagnostics()
-dx_state = initial_state(spec)
+# --8<-- [start:loop]
+dx = ServoDiagnostics()  # its fields are metrics, each holding its own state
 ticks = []  # (time, rollup record) once a second
 last_tick = None
 for i in range(int(SECONDS * READ_HZ) + 1):
     now = i / READ_HZ
-    dx_state = update(spec, dx_state, servo_reading(now), now)  # every read
+    dx.update(servo_reading(now), now)  # every read: each metric reads its source
     if last_tick is None or now - last_tick >= 1.0:  # the 1 Hz dx tick
-        records = diagnose(spec, dx_state, now, path="bench.j1")
+        records = dx.diagnose(now, path="bench.j1")
         ticks.append((now, records[0]))
         last_tick = now
+# --8<-- [end:loop]
 
 for record in records:  # the last tick, in full: the rollup first, then one record per task
     print(f"{record.level:7s} {record.path:24s} {record.code:30s} {record.message}")

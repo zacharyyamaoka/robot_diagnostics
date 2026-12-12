@@ -5,7 +5,7 @@ tick (`dx_hz`, 1 Hz) calls `diagnose`, sends the rollup on its `diagnostics` por
 never imports like_keras; this is your component (robot_components' `PartComponent` does the same for every part).
 
 ```python
---8<-- "examples/plot_15_like_keras_component.py:40:71"
+--8<-- "examples/plot_15_like_keras_component.py:component"
 ```
 
 - **Where `now` comes from:** `self.now()`, the step's scheduled time (logical under lockstep, epoch in real time). In

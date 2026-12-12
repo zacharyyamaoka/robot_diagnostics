@@ -27,17 +27,16 @@ import numpy as np
 from robot_msgs.control import ServoState
 from robot_msgs.std import Header
 
-from robot_diagnostics import ServoDiagnostics, diagnose, initial_state, update
+from robot_diagnostics import ServoDiagnostics
 
-spec = ServoDiagnostics()          # pure data: metrics + one gates block
-dx_state = initial_state(spec)     # plain data: keep it in State
-for i in range(500):               # every read: update the metrics
+dx = ServoDiagnostics()            # a robot_metrics Metrics holder (its fields are metrics) + one gates block
+for i in range(500):               # every read: each metric reads its source and updates its own state
     now = i * 0.02
-    reading = ServoState(name=("j1",), position=np.zeros(1), temperature=np.array([40.0 + 0.05 * i]),
-                         voltage=np.array([24.0]), fault=np.array([0]), header=Header(stamp=now))
-    dx_state = update(spec, dx_state, reading, now)
+    dx.update(ServoState(name=("j1",), position=np.zeros(1), temperature=np.array([40.0 + 0.05 * i]),
+                         voltage=np.array([24.0]), fault=np.array([0]), header=Header(stamp=now)))
+snapshot = dx.get_state()          # every metric's state, plain data: a component's State holds it
 # when publishing (a 1 Hz tick): compute, the gates judge; the rollup, then one record per metric
-for record in diagnose(spec, dx_state, now, path="bench.j1"):
+for record in dx.diagnose(path="bench.j1"):
     print(record.level, record.path, record.code)
 ```
 
