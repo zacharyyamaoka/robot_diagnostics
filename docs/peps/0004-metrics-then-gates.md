@@ -113,3 +113,30 @@ and does not touch robot_metrics' `Objective` / `Gate`.
   `[tool.uv.sources]` path to robot_metrics until it is on PyPI.
 - Not decided here: the seam between robot_metrics' `Objective` / `Gate` and these gates, and moving robot_metrics' run metrics
   onto the stats.
+
+## Amendment, 2026-12-12: numpy allowed, robot_metrics' gates moved here (0.4.0)
+
+Zach, 2026-12-12, on the seam review (robot_metrics `reports/metrics-math-vs-semantics-2026-12-11.html`, option B):
+
+> "OK your seam is reasonable. I imagine in just testing code than I can always just compute the metric and then with like a
+> single line of code just go like metric > x: Pass! ... but then for diagnostics now we are adding in much more around here,
+> like being able to set standard thresholds ... so yes reasonable"
+
+> "revert the numpy decisions for robot metrics I am fine making an exception here"
+
+1. **The numpy-free guarantee is dropped.** `tests/test_without_numpy.py` and test_api's in-process
+   `test_the_core_lists_configures_and_records_without_numpy` are deleted; robot_metrics' stats use numpy (its PEP 0003
+   amendment), so numpy always arrives through robot-metrics and is not declared here. The CI workflows needed no change
+   (the probe venv workaround lived inside the deleted test). The lazy `_numpy` / `_robot_metrics` shims and the lazy live
+   names stay only because removing them would rewrite every stock module for nothing.
+2. **One judge, live and offline.** robot_metrics' `Objective`, `Gate`, `GateVerdict`, `Verdict`, `worst`,
+   `highest_passing` and `pendulum_gates` moved to `robot_diagnostics.scorecard`. An Objective's bound IS a `Thresholds`
+   (`op` + `value` is shorthand: `<=` → `at_most`, `>=` → `at_least`, a strict op one float inward), judged by `core.judge`
+   like a live gate, so a warn bound now works offline. Kept from Objective because Thresholds lacks it: the occurrence
+   share (`on="items"`, `share`, with passed / total), the unit check, `owner` as free-text provenance (it does not demote a
+   fail as a live `proposed` gate does), and inf beyond every finite bound (a stop that never settled still fails).
+   Redundant and replaced: `worst` (= `core.worst`), the direction (= at_most / at_least).
+3. **Layer names:** stats (math) → measurements (robotics) → named metrics (measurement + stat + unit) → gates (thresholds)
+   → diagnostics / scorecards. robot_diagnostics is the last two.
+
+Undo: `git revert` the 0.4.0 commit (robot_metrics' shims then raise ImportError naming `robot_diagnostics.scorecard`).

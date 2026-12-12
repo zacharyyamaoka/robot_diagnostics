@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "robot-diagnostics"
-version = "0.3.0"
+version = "0.4.0"
 description = "Robot diagnostics as pure functions: metrics (robot_metrics stats) updated from anywhere, computed when you publish, judged by gates; live per robot_msgs reading type and offline (diagnose(config, data) -> Result)."
 readme = "README.md"
 authors = [{ name = "Zach Yamaoka" }]
@@ -28,13 +28,16 @@ classifiers = [
 # library alone (robot_msgs is imported where a record is built), so a host lists and configures every check without it.
 # Superseded: "no runtime dependencies" (v0.1's promise, Zach's "zero or one runtime dep" rule for cores).
 # WHY robot-metrics too (0.3.0, PEP 0004; Zach, 2026-12-11: "Numpy dependency is fine. please implement this new strategy"): the
-# live metrics ARE robot_metrics' stats (robot_metrics.stats); robot_diagnostics keeps the gates, specs and rollup on top. The
-# stats module itself is standard library only, so the live path still imports without numpy (tests/test_without_numpy.py).
-dependencies = ["robot-msgs>=0.34.0", "robot-metrics>=0.2.0"]
+# live metrics ARE robot_metrics' stats (robot_metrics.stats); robot_diagnostics keeps the gates, specs and rollup on top.
+# WHY no numpy line (0.4.0; Zach, 2026-12-12: "revert the numpy decisions for robot metrics I am fine making an exception here"):
+# numpy comes through robot-metrics, whose stats now use it; the numpy-free guarantee (tests/test_without_numpy.py) is dropped.
+# Our own modules still reach numpy through the lazy ``_numpy`` shim, so nothing here needs it declared.
+# WHY >=0.3.0: robot_metrics 0.3.0 hands its gates (Objective, Gate, highest_passing, pendulum_gates) to robot_diagnostics.scorecard.
+dependencies = ["robot-msgs>=0.34.0", "robot-metrics>=0.3.0"]
 
 [project.optional-dependencies]
-# WHY `analysis` (2026-12-10, PEP 0002): what the offline batch checks (stock.*) compute with, so the live path stays pure Python
-# + robot_msgs. Pillow decodes JPEG camera frames; robot-metrics (a runtime dependency since 0.3.0) and sim2real hold the formulas the servo checks share
+# WHY `analysis` (2026-12-10, PEP 0002): what the offline batch checks (stock.*) compute with beyond the runtime dependencies
+# (numpy is listed too, though robot-metrics brings it since 0.4.0). Pillow decodes JPEG camera frames; robot-metrics (a runtime dependency since 0.3.0) and sim2real hold the formulas the servo checks share
 # (a diagnostic = a metric + a threshold). Each heavy import is lazy (_numpy.py, _robot_metrics.py, _sim2real.py) and raises
 # ModuleNotFoundError naming the missing package, which a host reports as not_run.
 analysis = ["numpy>=1.26", "Pillow>=10", "sim2real>=0.1.0"]

@@ -13,9 +13,6 @@ import dataclasses
 import importlib.metadata
 import json
 import math
-import os
-import subprocess
-import sys
 import tomllib
 from pathlib import Path
 
@@ -285,43 +282,6 @@ def test_a_trajectory_names_each_channel_with_its_unit():
         run.channel("v_bus_v")
 
 
-def test_the_core_lists_configures_and_records_without_numpy():
-    """In a python where numpy and the other `stock` packages cannot be imported: the package imports, every check is
-    listed, a config is built, a verdict is judged, a record is written; running a check's arithmetic raises
-    ModuleNotFoundError naming numpy."""
-
-    probe = r"""
-import importlib.abc, json, sys
-BLOCKED = ("numpy", "PIL", "robot_metrics", "sim2real", "robot_msgs", "scipy", "cv2")
-class Block(importlib.abc.MetaPathFinder):
-    def find_spec(self, name, path=None, target=None):
-        if name.split(".")[0] in BLOCKED:
-            raise ModuleNotFoundError(f"No module named {name!r}", name=name.split(".")[0])
-sys.meta_path.insert(0, Block())
-import robot_diagnostics
-from robot_diagnostics import Limits, catalog, config_from_dict, evaluate, judge, names
-from robot_diagnostics.record import to_record
-from robot_diagnostics.stock import BoxConfig
-from robot_diagnostics.data import Trajectory
-out = {"names": len(names()), "judge": judge(61.0, Limits.at_most(70.0, warn=60.0)), "problems": catalog.problems(),
-       "config": config_from_dict(BoxConfig, {"max": {"error_high": 70.0}}).max.error_high,
-       "level": to_record(evaluate("stock.box", BoxConfig(), None, subject="x"))["level"],
-       "loaded": sorted(name for name in BLOCKED if name in sys.modules)}
-try:
-    evaluate("stock.box", BoxConfig(), [Trajectory(t=[0.0, 1.0], q_rad=[0.0, 0.0], temp_c=[40.0, 41.0])], subject="x")
-    out["raised"] = None
-except ModuleNotFoundError as error:
-    out["raised"] = error.name
-print(json.dumps(out))
-"""
-    env = {**os.environ, "PYTHONPATH": str(Path(robot_diagnostics.__file__).resolve().parents[1])}
-    done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=120, env=env)
-    assert done.returncode == 0, done.stderr[-2000:]
-    out = json.loads(done.stdout.strip().splitlines()[-1])
-    assert out == {"names": len(STOCK_NAMES) + len(JTC_NAMES), "judge": ["warn", "AboveWarnLimit"], "problems": [],
-                   "config": 70.0, "level": "unknown", "loaded": [], "raised": "numpy"}
-
-
 # ----- the stock checks a bring-up leans on ---------------------------------------------------------------------------
 def test_sample_rate_warns_off_rate_fails_under_half_and_flags_a_dropped_stretch():
     config = RateConfig(expected_hz=100.0, tolerance=0.1)
@@ -571,10 +531,10 @@ def test_a_proposed_limit_shows_but_never_gates():
 # ----- the package itself ---------------------------------------------------------------------------------------------
 def test_the_installed_version_is_the_released_one():
     declared = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    assert importlib.metadata.version("robot-diagnostics") == declared["version"] == "0.3.0"
-    # 0.2.0 (PEP 0002): robot_msgs is the one runtime dependency (the live records); our own modules stay standard-library only
-    # (tests/test_without_numpy.py), and the offline arithmetic is the `analysis` extra
-    # 0.3.0 (PEP 0004): + robot-metrics, whose stats ARE the live metrics (its stats module is standard library only too)
-    assert declared["dependencies"] == ["robot-msgs>=0.34.0", "robot-metrics>=0.2.0"]
+    assert importlib.metadata.version("robot-diagnostics") == declared["version"] == "0.4.0"
+    # 0.2.0 (PEP 0002): robot_msgs is the one runtime dependency (the live records); the offline arithmetic is the `analysis` extra
+    # 0.3.0 (PEP 0004): + robot-metrics, whose stats ARE the live metrics
+    # 0.4.0: robot-metrics >= 0.3.0 (its gates moved here, robot_diagnostics.scorecard); numpy comes through it (Zach, 2026-12-12)
+    assert declared["dependencies"] == ["robot-msgs>=0.34.0", "robot-metrics>=0.3.0"]
     for name in robot_diagnostics.__all__:
         assert hasattr(robot_diagnostics, name), name

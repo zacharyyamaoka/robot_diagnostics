@@ -33,8 +33,8 @@ What the package promises as of v0.1. Each line is held by a test in `tests/test
 - `stream.windows(run, window_s, step_s)`, `stream.monitor(name, config, run, subject=, window_s=, step_s=, wall_start=None)`:
   a (Result, record) pair per window, stamped with the window's end.
 - `Trajectory(t, q_rad, ...)`: one run's columns, each name ending in its unit; `.channel(name)`, `.has(name)`; your own columns in `extra`.
-- Our code needs no numpy: the package imports, lists, configures, judges and writes records with the standard library alone;
-  only running a stock check's arithmetic raises `ModuleNotFoundError` naming the missing package (install the `analysis` extra).
+- A stock check whose extra is missing (Pillow, sim2real) raises `ModuleNotFoundError` naming it (install the `analysis` extra);
+  numpy is always present (through robot-metrics, since 0.4.0).
 
 **Stock checks** (`from robot_diagnostics.stock import <Name>Config`; all 35 run through `evaluate`, these have a promise of their own)
 - `stock.box` (`BoxConfig`): min / max / mean / std of a channel against four `Limits`.
@@ -82,8 +82,10 @@ What the package promises as of v0.1. Each line is held by a test in `tests/test
   same spec would have published.
 
 **The package**
-- Version `0.3.0`; runtime dependencies robot-msgs and robot-metrics. Our own modules, and robot_metrics' `stats`, import with the
-  standard library alone.
+- Version `0.4.0`; runtime dependencies robot-msgs and robot-metrics (which brings numpy). The numpy-free guarantee of 0.2.0-0.3.0
+  is dropped (Zach, 2026-12-12: "revert the numpy decisions for robot metrics I am fine making an exception here").
+- `scorecard` (0.4.0): offline gates over robot_metrics' strata, `Objective` / `Gate` / `GateVerdict` / `Verdict` /
+  `highest_passing` / `pendulum_gates`, moved from robot_metrics and judged with the same `Thresholds` as the live gates.
 
 **Not promised** (present, may change without a version bump): the default threshold numbers in `defaults.py` and the catalog's
 entry list; the arithmetic of the checks without a line above (camera, spectral, ISO 9283, Allan, hysteresis, fidelity, coverage: held

@@ -15,9 +15,9 @@ and sim2real.
 
 Two runtime dependencies: robot-msgs (the readings live diagnostics read and the `DiagnosticRecord` they return) and robot-metrics
 (its `stats` module is the live metrics, [PEP 0004](../peps/0004-metrics-then-gates.md); Zach, 2026-12-11: "Numpy dependency is
-fine"). Our own modules and `robot_metrics.stats` import with the standard library alone (`tests/test_without_numpy.py` proves it in
-an environment holding these two packages only, without their dependencies), and `import robot_diagnostics` itself needs neither
-(the live names load on first use; `tests/test_api.py`).
+fine"). numpy comes through robot-metrics: since 0.4.0 its stats use numpy, and the old guarantee that our modules import with the
+standard library alone is dropped (Zach, 2026-12-12: "revert the numpy decisions for robot metrics I am fine making an exception
+here").
 The `analysis` extra (`stock` is its old name, kept) adds what the offline checks compute with, imported on first use: without
 it every module still imports and every check still registers, and running one raises `ModuleNotFoundError` naming the
 missing package, which a host reports as `not_run`. like_keras is never a dependency: the examples and robot_components carry it.

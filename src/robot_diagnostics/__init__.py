@@ -26,9 +26,9 @@ from .data import Trajectory
 from .registry import REGISTRY, Spec, config_from_dict, evaluate, get, load_entry_points, load_toml, names, register
 from . import stock  # noqa: F401  (registers the stock diagnostics)
 
-# WHY the live names load on first use (PEP 562, 0.3.0): live diagnostics stand on robot_metrics' stats, and the offline core
-# (core, registry, record, catalog) must still list, configure and record where robot_metrics, numpy and robot_msgs are absent
-# (tests/test_api.py::test_the_core_lists_configures_and_records_without_numpy). ``from robot_diagnostics import X`` works as before.
+# WHY the live names load on first use (PEP 562, 0.3.0): it kept the offline core importable without robot_metrics and numpy. That
+# guarantee was dropped in 0.4.0 (Zach, 2026-12-12: "revert the numpy decisions"); the lazy load stays only because it is harmless
+# and keeps ``import robot_diagnostics`` light. ``from robot_diagnostics import X`` works as before.
 _LIVE = ("CameraDiagnostics", "CanBusDiagnostics", "ComputerDiagnostics", "Diagnostics", "Gate", "Gates", "ImuDiagnostics",
          "LiveDiagnostics", "RgbdCameraDiagnostics", "ServoDiagnostics", "at_least", "at_most", "band", "compute", "diagnose",
          "initial_state", "levels", "observe", "only", "replay", "update")

@@ -37,10 +37,11 @@ template changes). Its shape is the contract between packages, so keep it:
 ## This package
 
 - **Two halves.** `robot_diagnostics.live` (PEP 0002): specs per robot_msgs reading type (pure data), `observe` every read,
-  `diagnose` when publishing; stdlib + robot_msgs only. Everything else (`stock/`, `catalog`, `registry`, `record`) is the
+  `diagnose` when publishing; robot_msgs + robot_metrics (which brings numpy). `scorecard` judges robot_metrics' strata offline
+  with the same `Thresholds`. Everything else (`stock/`, `catalog`, `registry`, `record`) is the
   offline checks; their arithmetic is the `analysis` extra, imported lazily.
-- **Never import like_keras or numpy in `src/`.** like_keras lives in examples and robot_components; `tests/test_without_numpy.py`
-  holds our modules to the standard library.
+- **Never import like_keras in `src/`.** like_keras lives in examples and robot_components. numpy is allowed (it comes through
+  robot-metrics; Zach, 2026-12-12: "revert the numpy decisions for robot metrics I am fine making an exception here").
 - **A default threshold carries its provenance** (`limits_from`) and a `WHY` comment naming the catalog row or the quote.
 - **Every example runs on every docs build** and draws its real result; after changing one, refresh the pasted outputs:
   `uv run --project . --group dev --group docs python tools/capture_example_outputs.py`.

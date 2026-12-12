@@ -4,7 +4,7 @@ gates.
     from robot_diagnostics.live import ServoDiagnostics, initial_state, update, update_metric, compute, diagnose
 
 The design and why: docs/peps/0004-metrics-then-gates.md (and 0002 / 0003 before it). Runtime needs: the standard library and
-robot_metrics' ``stats`` (itself standard library only), plus robot_msgs for the ``DiagnosticRecord`` that ``diagnose`` returns
+robot_metrics' ``stats`` (which use numpy), plus robot_msgs for the ``DiagnosticRecord`` that ``diagnose`` returns
 (imported on that call).
 """
 

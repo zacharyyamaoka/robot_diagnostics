@@ -45,8 +45,7 @@ half's promises are the [API](../reference/api.md) page, each held by a test in
 - A gate whose owner is `agent` or `proposed` never fails: its fail is a warning whose code says `Proposed`.
 - `health_of(rollup)`: a like_keras `health(level, code)` pair; `unknown` becomes `warn`.
 - `replay(spec, readings, dx_hz=1.0, now=)`: the results a component with the same spec and tick would have published.
-- Runtime needs: the standard library and robot_metrics' `stats` (standard library only), and robot_msgs to build a
-  `DiagnosticRecord`. Never like_keras, never numpy in the live path.
+- Runtime needs: robot_metrics' `stats` (which use numpy), and robot_msgs to build a `DiagnosticRecord`. Never like_keras.
 
 ## Live: refuses (and says why)
 

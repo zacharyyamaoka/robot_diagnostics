@@ -1,8 +1,8 @@
 """numpy, imported on first use: ``from ._numpy import np`` in place of ``import numpy as np``.
 
-WHY (io-diagnostics, 2026-10-28): numpy is the ``stock`` extra, not a runtime dependency. Without it every module of
-the package still imports, every stock Spec still registers (so a page can list and configure them), and only running a
-diagnostic that does arithmetic raises ``ModuleNotFoundError`` (name ``numpy``), which the host reports as not_run.
+WHY (io-diagnostics, 2026-10-28): numpy was the ``stock`` extra, not a runtime dependency, so every module imported without it.
+Since 0.4.0 numpy always comes through robot-metrics (Zach, 2026-12-12: "revert the numpy decisions for robot metrics I am fine
+making an exception here") and that guarantee is dropped; this shim stays only because every stock module imports ``np`` from it.
 """
 
 from __future__ import annotations

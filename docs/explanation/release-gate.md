@@ -40,7 +40,6 @@ checkouts, `[tool.uv.sources]` in `pyproject.toml`).
 | `rows.result_row`: one row, verdict or level words | `test_result_row_gives_one_table_row_in_either_vocabulary` |
 | `stream.windows`, `stream.monitor`: a Result and record per window | `test_monitor_evaluates_every_window_of_a_stream` |
 | `Trajectory`: `channel`, `has`, `extra` | `test_a_trajectory_names_each_channel_with_its_unit` |
-| the core works without numpy; a check's arithmetic names what is missing | `test_the_core_lists_configures_and_records_without_numpy` |
 | `stock.sample_rate` | `test_sample_rate_warns_off_rate_fails_under_half_and_flags_a_dropped_stretch` |
 | `stock.fault_codes` | `test_fault_codes_fails_a_hard_fault_and_a_watchdog_timeout` |
 | `stock.agreement`, mode `mismatches` | `test_agreement_counts_the_keys_that_differ_from_the_reference` |
