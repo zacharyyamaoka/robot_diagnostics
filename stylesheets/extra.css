@@ -1,0 +1,84 @@
+/* The family look: every package's docs site loads this one file (from package_template; `copier update` to restyle all).
+   Material for MkDocs is themed with CSS variables ("tokens"). Change a token here, not per page.
+   Full list: https://squidfunk.github.io/mkdocs-material/setup/changing-the-colors/#custom-colors
+   Palette names (primary/accent in mkdocs.yml) are the cheap switch; these tokens are the fine control. */
+
+:root {
+  /* Brand: header bar, links, active tab. Leave unset to use mkdocs.yml's `palette.primary` (indigo). */
+  /* --md-primary-fg-color:        #3f51b5; */
+  /* --md-primary-fg-color--light: #5c6bc0; */
+  /* --md-primary-fg-color--dark:  #303f9f; */
+  /* Accent: hover, focus, the gallery output rule below. */
+  /* --md-accent-fg-color:         #526cfe; */
+  /* Type: set fonts in mkdocs.yml `theme.font` (Google Fonts by name) — text: Roboto, code: Roboto Mono today. */
+}
+
+/* Dark mode (Material's "slate" scheme) has its own tokens; override here to tune it separately. */
+[data-md-color-scheme="slate"] {
+  /* --md-default-bg-color: hsla(232, 15%, 14%, 1); */
+  /* --md-code-bg-color:    hsla(232, 15%, 18%, 1); */
+}
+
+/* WHY (Zach, 2026-12-10: "i cannot see in dark mode"): mkdocs-gallery hard-codes a pale yellow (#fafae2) behind
+   every example's printed output and greys it, which Material's dark text can't be read on. Use Material's code
+   tokens instead, so output follows light/dark like every other code block, with an accent rule to mark it as output. */
+.mkd-glr-script-out-disp code,
+.mkd-glr-script-out .highlight pre {
+  background-color: var(--md-code-bg-color) !important;
+  color: var(--md-code-fg-color) !important;
+}
+.mkd-glr-script-out-disp {
+  border-left: 0.2rem solid var(--md-accent-fg-color);
+}
+p.mkd-glr-script-out {
+  color: var(--md-default-fg-color--light);
+}
+
+/* Hero: the first picture on the home page, full width, never cropped. */
+.hero img, .hero video, .hero .mermaid { width: 100%; height: auto; border-radius: 0.4rem; }
+
+/* Gallery cards (WHY, /rate bad 2026-12-10: thumbnails were tiny, letterboxed in white, and the zoom hint covered
+   the titles). Two cards per row on a laptop, one on a phone; the picture fills the card; the whole card is the link. */
+.mkd-glr-thumbcontainer {
+  float: none !important; display: inline-flex; flex-direction: column; vertical-align: top;
+  width: calc(50% - 1.1rem); min-height: 0 !important; position: relative; margin: 0.4rem !important; padding: 0 !important;
+  background: var(--md-default-bg-color) !important; border: 1px solid var(--md-default-fg-color--lightest) !important;
+  border-radius: 0.4rem; overflow: hidden;
+}
+.mkd-glr-thumbcontainer:hover { border-color: var(--md-accent-fg-color) !important; }
+.mkd-glr-thumbcontainer img {
+  display: block !important; width: 100%; height: 11rem; max-width: none !important; max-height: none !important;
+  object-fit: contain; background: #fff;
+}
+.mkd-glr-thumbcontainer p.caption { margin: 0 !important; padding: 0.5rem 0.7rem 0.6rem; }
+.mkd-glr-thumbcontainer a.internal { position: static !important; padding: 0 !important; }   /* title sits under the picture */
+.mkd-glr-thumbcontainer a.internal::after { content: ""; position: absolute; inset: 0; }        /* …and the whole card is the link */
+@media screen and (max-width: 44.9375em) { .mkd-glr-thumbcontainer { width: calc(100% - 0.8rem); } }
+
+/* Expand a table into a modal (docs/javascripts/table-expand.js). WHY (Zach 2026-12-10): wide tables were hard to read
+   in the page's narrow column. The button sits in the table's top-right corner; the dialog fills the screen and lets
+   long cells wrap. */
+.table-expand-host { position: relative; }
+.table-expand-button {
+  position: absolute; top: 0.3rem; right: 0.3rem; z-index: 1;
+  width: 1.6rem; height: 1.6rem; line-height: 1.6rem; padding: 0; font-size: 0.9rem; cursor: pointer;
+  color: var(--md-default-fg-color--light); background: var(--md-default-bg-color);
+  border: 1px solid var(--md-default-fg-color--lightest); border-radius: 0.3rem; opacity: 0.75;
+}
+.table-expand-button:hover { opacity: 1; color: var(--md-accent-fg-color); border-color: var(--md-accent-fg-color); }
+.table-expand-dialog {
+  width: 95vw; max-width: 95vw; height: 92vh; max-height: 92vh; padding: 0;
+  color: var(--md-default-fg-color); background: var(--md-default-bg-color);
+  border: 1px solid var(--md-default-fg-color--lightest); border-radius: 0.5rem;
+}
+.table-expand-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+.table-expand-body { height: 100%; overflow: auto; padding: 2.2rem 1.2rem 1.2rem; box-sizing: border-box; }
+.table-expand-body table:not([class]) { display: table; width: 100%; font-size: 0.8rem; }
+.table-expand-close {
+  position: sticky; float: right; top: 0.4rem; margin: 0.4rem 0.6rem 0 0; z-index: 2;
+  font-size: 1.4rem; line-height: 1; cursor: pointer; color: var(--md-default-fg-color--light); background: none; border: 0;
+}
+.table-expand-close:hover { color: var(--md-accent-fg-color); }
+/* In the modal, long code cells (equations) wrap at spaces so every column fits the screen; names stay whole. */
+.table-expand-body table:not([class]) code { white-space: normal; word-break: normal; overflow-wrap: normal; }
+.table-expand-body table:not([class]) td { min-width: 8rem; }

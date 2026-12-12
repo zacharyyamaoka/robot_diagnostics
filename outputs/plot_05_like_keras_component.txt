@@ -1,0 +1,14 @@
+500 reads observed, 10 diagnostics published (one per dx tick)
+t =  0.00 s  ok                                       bench.servo diagnostics: 4 of 4 checks pass; not judged: rate (warming up)
+t =  1.00 s  ok                                       bench.servo diagnostics: 5 of 5 checks pass
+t =  2.00 s  ok                                       bench.servo diagnostics: 5 of 5 checks pass
+t =  3.00 s  ok                                       bench.servo diagnostics: 5 of 5 checks pass
+t =  4.00 s  ok                                       bench.servo diagnostics: 5 of 5 checks pass
+t =  5.00 s  ok                                       bench.servo diagnostics: 5 of 5 checks pass
+t =  6.00 s  ok                                       bench.servo diagnostics: 5 of 5 checks pass
+t =  7.00 s  warn  Temperature.MaxAboveWarnLimit      bench.servo diagnostics: 4 of 5 checks pass; temperature warn (Temperature.MaxAboveWarnLimit)
+t =  8.00 s  warn  Temperature.MaxAboveWarnLimit      bench.servo diagnostics: 4 of 5 checks pass; temperature warn (Temperature.MaxAboveWarnLimit)
+t =  9.00 s  warn  Temperature.MaxAboveWarnLimit      bench.servo diagnostics: 4 of 5 checks pass; temperature warn (Temperature.MaxAboveWarnLimit)
+health: warn Temperature.MaxAboveWarnLimit
+dx_state: 2019 bytes of JSON, 500 readings folded in
+same diagnostics after the round trip: True

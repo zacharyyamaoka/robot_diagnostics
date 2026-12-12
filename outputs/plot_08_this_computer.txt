@@ -1,0 +1,6 @@
+warn    host             Cpu.MeanAboveWarnLimit             host diagnostics: 3 of 5 checks pass; cpu warn (Cpu.MeanAboveWarnLimit), cpu_temp warn (CpuTemp.MaxAboveWarnLimit)
+ok      host.heartbeat                                      heartbeat: age 0.0001009 s; last reading 0.0001009 s ago
+warn    host.cpu         Cpu.MeanAboveWarnLimit             cpu load: mean 94.57 %; min 80.77, max 100, mean 94.57, std 6.401 % over 8 readings in the last 10 s (mean 94.57 % out of warn [none, 90] %)
+ok      host.memory                                         memory used: mean 79.36 %; min 78.95, max 79.68, mean 79.36, std 0.2413 % over 8 readings in the last 10 s
+ok      host.disk_free                                      disk free: min 49.42 %; min 49.42, max 49.42, mean 49.42, std 7.041e-05 % over 8 readings in the last 10 s
+warn    host.cpu_temp    CpuTemp.MaxAboveWarnLimit          cpu temperature: max 86.38 Cel; min 76.88, max 86.38, mean 78.69, std 2.959 Cel over 8 readings in the last 10 s (max 86.38 Cel out of warn [none, 85], error [none, 95] Cel)

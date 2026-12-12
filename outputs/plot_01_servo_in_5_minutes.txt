@@ -1,0 +1,14 @@
+error   bench.j1                 Temperature.MaxAboveErrorLimit bench.j1 diagnostics: 4 of 5 checks pass; temperature fail (Temperature.MaxAboveErrorLimit)
+ok      bench.j1.heartbeat                                      heartbeat: age 0 s; last reading 0 s ago
+ok      bench.j1.stamp                                          state stamp: age 0 s; header.stamp last changed 0 s ago
+ok      bench.j1.rate                                           read rate: rate 50 Hz; 50 Hz over 451 intervals, longest gap 0.02 s in the last 10 s
+error   bench.j1.temperature     Temperature.MaxAboveErrorLimit temperature: max 75 Cel; min 66, max 75, mean 70.5, std 2.604 Cel over 451 readings in the last 10 s (max 75 Cel out of warn [none, 60], error [none, 70] Cel)
+ok      bench.j1.voltage                                        voltage: min 24 V; min 24, max 24, mean 24, std 0 V over 451 readings in the last 10 s
+ok      bench.j1.fault                                          fault: code 0; fault 0, none flagged in the last 10 s
+t =    0 s  ok    
+t =    5 s  ok    
+t =   10 s  ok    
+t =   15 s  warn  Temperature.MeanAboveWarnLimit
+t =   20 s  warn  Temperature.MaxAboveWarnLimit
+t =   25 s  error Temperature.MeanAboveErrorLimit
+t =   30 s  error Temperature.MaxAboveErrorLimit

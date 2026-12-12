@@ -1,0 +1,10 @@
+tasks: heartbeat, stamp, rate, temperature, voltage, fault, limiter_share
+fault   0 -> ok
+fault  33 -> error
+fault 101 -> warn
+fault   7 -> warn
+t =  0.0 s  bus 36.0 V  rollup ok     voltage ok    
+t =  4.0 s  bus 34.2 V  rollup ok     voltage ok    
+t =  8.0 s  bus 32.4 V  rollup ok     voltage ok    
+t = 12.0 s  bus 30.6 V  rollup ok     voltage ok    
+t = 16.0 s  bus 28.8 V  rollup warn   voltage warn  Voltage.ProposedMinBelowErrorLimit
