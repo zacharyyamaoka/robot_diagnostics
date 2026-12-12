@@ -51,6 +51,8 @@ dev = [
     "like-keras>=0.1.0",
     "moteus==1.0.0; python_version >= '3.12'",
     "robot-models-lib>=0.9.0; python_version >= '3.12'",
+    # WHY (2026-12-11): driver_moteus' part now imports robot_drivers (its PEP 0004 FOC slot); examples 05/06 failed without it.
+    "robot-drivers>=0.1.0; python_version >= '3.12'",
     "pygments>=2.17",
 ]
 # WHY pinned majors (package_template): every package's site must look the same; bump them in the template, then `copier update`.
@@ -85,6 +87,7 @@ sim2real = { path = "/home/bam/sim2real", editable = true }
 like-keras = { path = "/home/bam/like_keras", editable = true }
 robot-msgs = { path = "/home/bam/robot_msgs", editable = true }
 robot-models-lib = { path = "/home/bam/robot_models", editable = true }
+robot-drivers = { path = "/home/bam/robot_drivers", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
