@@ -1,5 +1,10 @@
 # Changelog
 
+Every release of robot-diagnostics, newest first. Each entry was a change fragment in
+[changes/](https://github.com/zacharyyamaoka/robot_diagnostics/blob/main/changes/README.md) until `tools/release.py` collected it.
+
+<!-- towncrier release notes start -->
+
 ## 0.5.0 — 2026-12-12
 
 - **A spec is a robot_metrics `Metrics` holder plus gates, and holds its own state** (PEP 0005; Zach, 2026-12-12: "each

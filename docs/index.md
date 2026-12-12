@@ -50,3 +50,4 @@ documentation"): the docs map is for someone already on the docs site. -->
 | [How-to](how-to/index.md) | change thresholds (gates), extend a spec, write your own judge or kind, replay offline, wire a like_keras component |
 | [Reference](reference/index.md) | the [API](reference/api.md), and every standard spec's metrics and default gates, generated from the code |
 | [Explanation](explanation/index.md) | why: the [scope](explanation/scope.md), [aggregate fast, compute on publish](explanation/aggregate-then-compute.md), the [contract](explanation/contract.md), the [decisions](peps/index.md) |
+| [Changelog](changelog.md) | what changed in each version; how versions are numbered: [versioning](explanation/versioning.md) |

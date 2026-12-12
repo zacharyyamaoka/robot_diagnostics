@@ -5,6 +5,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "robot-diagnostics"
+# WHY static (versioning/1, Zach 2026-12-12): this line is the one truth a dependent pins. Never edit it by hand:
+# `python3 tools/release.py` sets it from the change fragments in changes/ (docs/explanation/versioning.md).
 version = "0.5.0"
 description = "Robot diagnostics as pure functions: metrics (robot_metrics stats) updated from anywhere, computed when you publish, judged by gates; live per robot_msgs reading type and offline (diagnose(config, data) -> Result)."
 readme = "README.md"
@@ -62,6 +64,8 @@ dev = [
     # WHY (2026-12-11): driver_moteus' part now imports robot_drivers (its PEP 0004 FOC slot); examples 05/06 failed without it.
     "robot-drivers>=0.1.0; python_version >= '3.12'",
     "pygments>=2.17",
+    "towncrier>=24.7",
+    "griffe>=1",
 ]
 # WHY pinned majors (package_template): every package's site must look the same; bump them in the template, then `copier update`.
 docs = [
@@ -102,3 +106,42 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 130
+
+# The changelog (versioning/1): one fragment per change in changes/<slug>.<type>.md; tools/release.py runs towncrier.
+[tool.towncrier]
+directory = "changes"
+filename = "CHANGELOG.md"
+start_string = "<!-- towncrier release notes start -->\n"
+title_format = "## {version} — {project_date}"
+# WHY our own template: towncrier's markdown default prints each fragment's slug as an issue link and lists trivial.
+template = "tools/changelog_template.md"
+
+[[tool.towncrier.type]]
+directory = "breaking"
+name = "Breaking"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "added"
+name = "Added"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "changed"
+name = "Changed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "deprecated"
+name = "Deprecated"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "fixed"
+name = "Fixed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "trivial"
+name = "Trivial"
+showcontent = false
