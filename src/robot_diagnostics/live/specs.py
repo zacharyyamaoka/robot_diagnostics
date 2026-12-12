@@ -102,8 +102,8 @@ class ServoDiagnostics(Diagnostics):
     # own. Tracked (min shown) until your part sets one: spec.with_gates({"voltage.min": at_least(30.0)}).
     voltage: BoxChart | None = BoxChart(source="voltage", unit="V", headline="min")
     fault: Flags | None = Flags(source="fault", code="ServoFault")
-    saturation: Percent | None = None     # filled by with_settings(ServoSettings): it needs the effort cap
-    overspeed: Percent | None = None      # filled by with_settings(ServoSettings): it needs the velocity cap
+    saturation: Percent | None = None     # filled by with_settings(ServoConfig): it needs the effort cap
+    overspeed: Percent | None = None      # filled by with_settings(ServoConfig): it needs the velocity cap
     gates: Gates = Gates({
         # WHY warn at 3 periods of 50 Hz (0.06 s): GAP_FACTOR, the part stopped answering for three of its ticks
         "heartbeat": proposed(at_most(STALE_ERROR_S, warn=SERVO_GAP_S)),
