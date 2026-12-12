@@ -1,0 +1,9 @@
+# The dependencies that are this machine's checkouts in [tool.uv.sources] and not on PyPI (or too old there), as git URLs:
+# the template's docs.yml installs these first with --no-sources (a runner has no /home/bam), then this package.
+robot-msgs @ git+https://github.com/zacharyyamaoka/robot_msgs
+robot-metrics @ git+https://github.com/zacharyyamaoka/robot_metrics
+like-keras @ git+https://github.com/zacharyyamaoka/like_keras
+robot-models-lib @ git+https://github.com/zacharyyamaoka/robot_models ; python_version >= '3.12'
+robot-drivers @ git+https://github.com/zacharyyamaoka/robot_drivers ; python_version >= '3.12'
+# driver_moteus' firmware twin is the simulated servo in gallery examples 11, 13 and 15 (no device is opened)
+driver-moteus @ git+https://github.com/zacharyyamaoka/driver_moteus ; python_version >= '3.12'
