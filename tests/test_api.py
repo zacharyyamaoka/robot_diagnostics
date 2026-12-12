@@ -531,10 +531,11 @@ def test_a_proposed_limit_shows_but_never_gates():
 # ----- the package itself ---------------------------------------------------------------------------------------------
 def test_the_installed_version_is_the_released_one():
     declared = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    assert importlib.metadata.version("robot-diagnostics") == declared["version"] == "0.4.0"
+    assert importlib.metadata.version("robot-diagnostics") == declared["version"] == "0.4.1"
     # 0.2.0 (PEP 0002): robot_msgs is the one runtime dependency (the live records); the offline arithmetic is the `analysis` extra
     # 0.3.0 (PEP 0004): + robot-metrics, whose stats ARE the live metrics
     # 0.4.0: robot-metrics >= 0.3.0 (its gates moved here, robot_diagnostics.scorecard); numpy comes through it (Zach, 2026-12-12)
-    assert declared["dependencies"] == ["robot-msgs>=0.34.0", "robot-metrics>=0.3.0"]
+    # 0.4.1: robot-metrics >= 0.4.0 (its renames: TrackingError, StopError, ErrorCodePercent; robot_metrics PEP 0004)
+    assert declared["dependencies"] == ["robot-msgs>=0.34.0", "robot-metrics>=0.4.0"]
     for name in robot_diagnostics.__all__:
         assert hasattr(robot_diagnostics, name), name

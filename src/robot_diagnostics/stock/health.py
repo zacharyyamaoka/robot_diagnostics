@@ -213,10 +213,10 @@ class FaultCodesConfig:
 
 
 def limiter_metric(code: int):
-    """The robot_metrics metric behind one limiter's share: CodeShare of that code on the fault channel (its identity is the code, never
+    """The robot_metrics metric behind one limiter's share: ErrorCodePercent of that code on the fault channel (its identity is the code, never
     ``limiter_share_warn``)."""
 
-    return metrics.CodeShare(codes=(int(code),), channel="fault")
+    return metrics.ErrorCodePercent(codes=(int(code),), channel="fault")
 
 
 def fault_codes(config: FaultCodesConfig, runs: Sequence[Trajectory]):
@@ -240,7 +240,7 @@ def fault_codes(config: FaultCodesConfig, runs: Sequence[Trajectory]):
     limits = Limits.at_most(0)
     if not rows:
         return result(config, value=None, unit="1", metric="faults", limits=limits, title=title, message="no fault channel", code="NoChannel")
-    # WHY robot_metrics (2026-11-17, PEP 0004): a limiter's share of rows is CodeShare(codes=(c,)) folded over every run with a fault channel
+    # WHY robot_metrics (2026-11-17, PEP 0004): a limiter's share of rows is ErrorCodePercent(codes=(c,)) folded over every run with a fault channel
     # (hits / rows, the same integers as before); the hard faults and timeouts are rising edges, counted here (an event count, not a share)
     measured = [streams(run.t, None, channels={"fault": run.fault})[1] for run in coded] if engaged else []
     share = {}

@@ -223,7 +223,7 @@ def pendulum_gates() -> dict[str, Gate]:
         "tracks": Gate("tracks", (
             Objective("servo/tracking RMS", "<=", 0.5, unit="deg", on="value", owner=AGENT),
             Objective("servo/tracking peak", "<=", 1.5, unit="deg", on="value", owner=AGENT),
-            Objective("servo/limiter share", "<=", 2.0, unit="%", on="value", owner=AGENT),
+            Objective("servo/limiter percent", "<=", 2.0, unit="%", on="value", owner=AGENT),
             Objective("faulted runs", "<=", 0, on="value", owner=AGENT),
         )),
         "tip stop (median)": Gate("tip stop (median)", (

@@ -62,7 +62,7 @@ def _spy(monkeypatch, owner, name):
     return calls
 
 
-@pytest.mark.parametrize("statistic, base", [("rms", "ErrorStat"), ("max", "ErrorStat"), ("final", "ErrorStat"), ("p95", "ErrorPercentile")])
+@pytest.mark.parametrize("statistic, base", [("rms", "TrackingError"), ("max", "TrackingError"), ("final", "TrackingError"), ("p95", "TrackingError")])
 def test_tracking_error_is_robot_metrics(monkeypatch, statistic, base):
     metric = getattr(robot_metrics, base)
     calls = _spy(monkeypatch, metric, "update")
@@ -73,7 +73,7 @@ def test_tracking_error_is_robot_metrics(monkeypatch, statistic, base):
 
 
 def test_stop_error_is_robot_metrics(monkeypatch):
-    updates, summaries = _spy(monkeypatch, robot_metrics.StopStat, "update"), _spy(monkeypatch, rm_functional, "stop_summary")
+    updates, summaries = _spy(monkeypatch, robot_metrics.StopError, "update"), _spy(monkeypatch, rm_functional, "stop_summary")
     result = evaluate("stock.stop_error", StopErrorConfig(side="output"), REPEATS[:2], subject="x")
     assert updates == ["update"] * 2 and summaries == ["stop_summary"] and result.value is not None and result.measurements[0].value == 4
     monkeypatch.setattr(rm_functional, "stop_summary", lambda signed, percentile: {"value": 7.0, "n": len(signed), "median": 1.0, "max": 9.0,
@@ -82,20 +82,20 @@ def test_stop_error_is_robot_metrics(monkeypatch):
 
 
 def test_the_public_stops_helper_reads_robot_metrics(monkeypatch):
-    calls = _spy(monkeypatch, robot_metrics.StopStat, "stops")
+    calls = _spy(monkeypatch, robot_metrics.StopError, "stops")
     found = tracking.stops(REPEATS[0], StopErrorConfig())
     assert calls == ["stops"] and len(found) == 2  # two stops; the last dwell of a tape is parking
     assert [round(start, 6) for _, start, _ in found] == [1.0, 3.0]
 
 
 def test_the_limiter_shares_are_robot_metrics(monkeypatch):
-    calls = _spy(monkeypatch, robot_metrics.CodeShare, "update")
+    calls = _spy(monkeypatch, robot_metrics.ErrorCodePercent, "update")
     result = evaluate("stock.fault_codes", FaultCodesConfig(), REPEATS[:2], subject="x")
     shares = {m.key: m.value for m in result.measurements}
     assert shares["limiter_99_share"] == 10 / 1000 and shares["limiter_102_share"] == 60 / 1000
     assert calls == ["update"] * 4  # two limiter codes x two runs
     assert result.verdict == "warn" and result.code == "LimiterEngaged"  # 6 % on the cap, over the 2 % warn
-    monkeypatch.setattr(robot_metrics.CodeShare, "compute", lambda self, state: 0.0)
+    monkeypatch.setattr(robot_metrics.ErrorCodePercent, "compute", lambda self, state: 0.0)
     calm = evaluate("stock.fault_codes", FaultCodesConfig(), REPEATS[:2], subject="x")
     assert {m.key: m.value for m in calm.measurements}["limiter_102_share"] == 0.0 and calm.verdict == "pass"
 
@@ -106,21 +106,21 @@ def test_a_metrics_identity_excludes_the_limits():
     a = tracking.metric(TrackingErrorConfig(limits=Limits.at_most(1.0)))
     b = tracking.metric(TrackingErrorConfig(limits=Limits.at_most(2.0, warn=1.0), scale=1.0, unit="rad", across_runs="median_high"))
     assert TrackingErrorConfig(limits=Limits.at_most(1.0)) != TrackingErrorConfig(limits=Limits.at_most(2.0))
-    assert a == b and a.identity == ("ErrorStat", (("statistic", "rms"), ("rows", "all"), ("field", "positions"), ("joint", 0)))
-    assert tracking.metric(TrackingErrorConfig(statistic="p95")) == robot_metrics.ErrorPercentile(percentile=95.0)
-    assert tracking.metric(TrackingErrorConfig(statistic="max")) == robot_metrics.ErrorStat(statistic="max_abs")
-    assert tracking.metric(TrackingErrorConfig(statistic="final")) == robot_metrics.ErrorStat(statistic="mean_abs")
+    assert a == b and a.identity == ("TrackingError", (("statistic", "rms"), ("rows", "all"), ("field", "positions"), ("joint", 0)))
+    assert tracking.metric(TrackingErrorConfig(statistic="p95")) == robot_metrics.TrackingError(statistic="p95")
+    assert tracking.metric(TrackingErrorConfig(statistic="max")) == robot_metrics.TrackingError(statistic="max_abs")
+    assert tracking.metric(TrackingErrorConfig(statistic="final")) == robot_metrics.TrackingError(statistic="mean_abs")
     with pytest.raises(ValueError, match="unknown statistic"):
         tracking.metric(TrackingErrorConfig(statistic="median"))
     t4 = tracking.stop_metric(StopErrorConfig(limits=Limits.at_most(3.6)))
     assert t4 == tracking.stop_metric(StopErrorConfig(limits=Limits.at_most(6.7), side="output", require_side="", scale=1.0, unit="mm"))
-    assert t4 == robot_metrics.StopStat(of="error", statistic="p90", include_last_dwell=False, dwell_min_s=0.25, settle_window_s=0.05,
+    assert t4 == robot_metrics.StopError(of="error", statistic="p90", include_last_dwell=False, dwell_min_s=0.25, settle_window_s=0.05,
                                         count_first_dwell=True)
     assert tracking.stop_metric(StopErrorConfig(), open_end=True).include_last_dwell is True
     assert tracking.stop_metric(StopErrorConfig(percentile=95.0)).statistic == "p95"
     assert tracking.stop_metric(StopErrorConfig(percentile=97.5)).statistic == "p97.5"
     assert tracking.stop_metric(StopErrorConfig(dwell_min_s=0.5)) != t4
-    assert health.limiter_metric(102) == robot_metrics.CodeShare(codes=(102,), channel="fault")
+    assert health.limiter_metric(102) == robot_metrics.ErrorCodePercent(codes=(102,), channel="fault")
 
 
 def test_the_covered_checks_import_nothing_from_sim2real():

@@ -37,25 +37,25 @@ STATISTICS = ("rms", "p95", "max", "final")
 
 
 def metric(config: TrackingErrorConfig):
-    """The robot_metrics metric a config computes through: rms -> ErrorStat rms, p95 -> ErrorPercentile 95, max -> ErrorStat max_abs,
-    final -> ErrorStat mean_abs (read on the run's last ``final_window_s``). Its identity is the statistic alone: the channel, rows, scale,
+    """The robot_metrics metric a config computes through: rms -> TrackingError rms, p95 -> TrackingError p95, max -> TrackingError max_abs,
+    final -> TrackingError mean_abs (read on the run's last ``final_window_s``). Its identity is the statistic alone: the channel, rows, scale,
     unit, across-runs rule and limits are how RobotDx feeds and reads it, not the metric."""
 
     if config.statistic == "final":
-        return metrics.ErrorStat(statistic="mean_abs")
+        return metrics.TrackingError(statistic="mean_abs")
     if config.statistic not in STATISTICS:
         raise ValueError(f"unknown statistic {config.statistic!r}")
     if config.statistic == "p95":
-        return metrics.ErrorPercentile(percentile=95.0)
-    return metrics.ErrorStat(statistic="rms" if config.statistic == "rms" else "max_abs")
+        return metrics.TrackingError(statistic="p95")
+    return metrics.TrackingError(statistic="rms" if config.statistic == "rms" else "max_abs")
 
 
 def _statistic(t: np.ndarray, actual: np.ndarray, target: np.ndarray, config: TrackingErrorConfig) -> float:
     """One run's statistic of (actual - target) on its kept, finite rows, unscaled.
 
     WHY robot_metrics (2026-11-17, PEP 0004; sim2real.metrics.actuator.tracking_statistic before it, 2026-11-10): rms, p95 and max are
-    robot_msgs.compare's numbers through robot_metrics' ErrorStat / ErrorPercentile, bit for bit; ``final`` is the mean |e| over the run's
-    last ``final_window_s`` (the stop band a tracking run ends in), ErrorStat's mean_abs on those rows."""
+    robot_msgs.compare's numbers through robot_metrics' TrackingError (rms, max_abs, p95), bit for bit; ``final`` is the mean |e| over the run's
+    last ``final_window_s`` (the stop band a tracking run ends in), TrackingError's mean_abs on those rows."""
 
     measure = metric(config)
     if config.statistic == "final":
@@ -110,13 +110,13 @@ class StopErrorConfig:
 
 
 def stop_metric(config: StopErrorConfig, *, open_end: bool = False):
-    """The robot_metrics metric a config computes through: StopStat on |error| at T4's rule - a dwell >= ``dwell_min_s`` at zero commanded
+    """The robot_metrics metric a config computes through: StopError on |error| at T4's rule - a dwell >= ``dwell_min_s`` at zero commanded
     speed on one target, its error the mean over its last ``settle_window_s``, a dwell the tape starts in counting, its last dwell (parking)
     not, unless ``open_end`` (a live window) - and the config's percentile. Never the limits, side, scale or unit."""
 
     # WHY the shortest positional spelling: "p90", "p97.5" - the percentile itself, never rounded (":g" would make 99.99999 "p100")
     statistic = "p" + np.format_float_positional(float(config.percentile), trim="-")
-    return metrics.StopStat(of="error", statistic=statistic, include_last_dwell=open_end, dwell_min_s=config.dwell_min_s,
+    return metrics.StopError(of="error", statistic=statistic, include_last_dwell=open_end, dwell_min_s=config.dwell_min_s,
                             settle_window_s=config.settle_window_s, count_first_dwell=True)
 
 
@@ -154,8 +154,8 @@ def stop_error(config: StopErrorConfig, runs: Sequence[Trajectory]):
     if not signed:
         return result(config, value=None, unit=config.unit, metric=metric, limits=config.limits, title=title,
                       message="no dwell found (no stop >= dwell_min_s followed by motion, or that a live window ends in)", code="NoStops")
-    # WHY robot_metrics' stop_summary and not StopStat.compute: the percentile is taken over the stops in this config's unit (mrad), as
-    # RobotDx always has; StopStat takes it in SI and a percentile interpolates, so the two differ at the last bit (PEP 0004)
+    # WHY robot_metrics' stop_summary and not StopError.compute: the percentile is taken over the stops in this config's unit (mrad), as
+    # RobotDx always has; StopError takes it in SI and a percentile interpolates, so the two differ at the last bit (PEP 0004)
     summary = metrics.functional.stop_summary(signed, config.percentile)
     value = summary["value"]
     measurements = (Measure("n", summary["n"]), Measure("median", summary["median"], config.unit), Measure("max", summary["max"], config.unit),

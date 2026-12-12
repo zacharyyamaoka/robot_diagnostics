@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 2026-12-12
+
+- **robot-metrics 0.4.0's names** (its PEP 0004; Zach, 2026-12-12): the stock checks compute through `TrackingError`
+  (p95 is `TrackingError(statistic="p95")`, was `ErrorPercentile`), `StopError` and `ErrorCodePercent`; the pendulum gates read
+  `servo/limiter percent` (was `servo/limiter share`). Values and verdicts unchanged. Needs robot-metrics >= 0.4.0.
+
 ## 0.4.0 — 2026-12-12
 
 - **Offline scorecards: `robot_diagnostics.scorecard`** (Zach, 2026-12-12: "OK your seam is reasonable"; PEP 0004

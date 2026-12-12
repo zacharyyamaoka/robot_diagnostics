@@ -36,7 +36,7 @@ def streams(t, measured, target=None, target_speed=None, *, name: str = "signal"
     ``channels`` (a fault code) on the measured stream. ``target`` None: only the measured stream (a code share reads nothing else).
 
     WHY the signal always in ``positions``: a base metric is math only and its meaning comes from the data passed in (Zach, 2026-11-17), so
-    a velocity's tracking error is the same ErrorStat as an angle's; the stream's joint name carries which column it was."""
+    a velocity's tracking error is the same TrackingError as an angle's; the stream's joint name carries which column it was."""
 
     from robot_msgs.trajectory import JointTrajectory, Trajectory
 
