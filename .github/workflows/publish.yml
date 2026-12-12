@@ -17,6 +17,8 @@ jobs:
       # WHY uv pip (test.yml): uv run locks every extra, and robot-metrics / sim2real are not on PyPI yet
       - run: uv venv
       - run: uv pip install --no-sources 'robot-msgs @ git+https://github.com/zacharyyamaoka/robot_msgs'
+      # WHY (2026-12-11, PEP 0004): robot-metrics is now a runtime dependency (robot_metrics.stats) and is not on PyPI.
+      - run: uv pip install --no-sources 'robot-metrics @ git+https://github.com/zacharyyamaoka/robot_metrics'
       - run: uv pip install --no-sources '.[test]'
       - run: .venv/bin/python -m pytest -q
   publish:
