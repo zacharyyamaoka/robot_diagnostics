@@ -61,10 +61,15 @@ def test_core_registry_and_record_need_no_numpy(tmp_path):
     venv = tmp_path / "venv"
     subprocess.run([UV, "venv", "--quiet", str(venv)], check=True, env=env, cwd=tmp_path, timeout=300)
     python = venv / "bin" / "python"
-    # robot_metrics' project root (src layout: <root>/src/robot_metrics/__init__.py), the checkout this suite imports
-    robot_metrics_root = Path(importlib.util.find_spec("robot_metrics").origin).resolve().parents[2]
-    subprocess.run([UV, "pip", "install", "--quiet", "--no-deps", "--python", str(python), str(ROOT), str(robot_metrics_root)],
-                   check=True, env=env, cwd=tmp_path, timeout=300)
+    subprocess.run([UV, "pip", "install", "--quiet", "--no-deps", "--python", str(python), str(ROOT)], check=True, env=env,
+                   cwd=tmp_path, timeout=300)
+    # WHY copy the package folder, not install its project root (CI red 2026-12-11): robot_metrics is an editable checkout
+    # here but a plain git install in CI, where no project root exists. Copying the imported package into the fresh venv's
+    # site-packages works for both and still brings no numpy or robot_msgs along.
+    package = Path(importlib.util.find_spec("robot_metrics").origin).resolve().parent
+    site = subprocess.run([str(python), "-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"], capture_output=True,
+                          text=True, check=True, timeout=60, env=env, cwd=tmp_path).stdout.strip()
+    shutil.copytree(package, Path(site) / "robot_metrics", ignore=shutil.ignore_patterns("__pycache__"))
     done = subprocess.run([str(python), "-c", PROBE], capture_output=True, text=True, timeout=300, env=env, cwd=tmp_path)
     assert done.returncode == 0, done.stderr[-2000:]
     out = json.loads(done.stdout.strip().splitlines()[-1])
