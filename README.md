@@ -60,7 +60,7 @@ ok bench.j1.fault
 |---|---|---|
 | [robot-msgs](https://github.com/zacharyyamaoka/robot_msgs) | ours | the readings it reads (ServoState, Image, RgbdFrame, Imu, CanBusStatus, Metrics) and the DiagnosticRecord it returns |
 | [like_keras](https://github.com/zacharyyamaoka/like_keras) | ours | the component the examples keep dx_state in (dev and docs only; the library never imports it) |
-| [robot-metrics](https://github.com/zacharyyamaoka/robot_metrics) | ours | the formulas the offline servo checks share (the analysis extra) |
+| [robot-metrics](https://github.com/zacharyyamaoka/robot_metrics) | ours | the live metrics (robot_metrics.stats, a runtime dependency since 0.3.0) and the formulas the offline servo checks share |
 | [sim2real](https://github.com/zacharyyamaoka/sim2real) | ours | the fidelity, floor and coverage arithmetic of the offline checks (the analysis extra) |
 | [numpy](https://numpy.org/) | stock | the offline checks' arithmetic (the analysis extra); never the live path |
 <!-- /package-graph:built-on -->

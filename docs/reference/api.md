@@ -9,7 +9,8 @@ What the package promises as of v0.1. Each line is held by a test in `tests/test
 
 **Verdicts and results** (`from robot_diagnostics import ...`)
 - `PASS`, `WARN`, `FAIL`, `NOT_RUN`: the four verdicts, as the strings `pass` / `warn` / `fail` / `not_run`.
-- `Limits(warn_low, warn_high, error_low, error_high)`, `Limits.at_most(error, warn=None)`, `Limits.at_least(error, warn=None)`;
+- `Thresholds(warn_low, warn_high, error_low, error_high)` (`Limits` is its old name, kept), `Thresholds.at_most(error=None, warn=None)`,
+  `Thresholds.at_least(error=None, warn=None)`;
   `judge(value, limits) -> (verdict, code)`: a value equal to a bound is inside it, no value is `not_run`, no limits is a pass.
 - `worst(verdicts)`: fail over not_run over warn over pass; nothing judged is `not_run`.
 - `Result`: one check, judged once (`verdict`, `value`, `unit`, `limits`, `code`, `message`, `subject`, `measurements`, `payload`,
@@ -68,17 +69,21 @@ What the package promises as of v0.1. Each line is held by a test in `tests/test
 - `ENTRIES`, `entry(id)`, `config(id)`, `evaluate(id, data, subject=)`, `problems() == []`: one ready-to-run entry per part type and check.
 - `gating(id, config_value=None)`: a proposed limit shows as a warning that says so and never fails, until a person sets a limit of their own.
 
-**Live diagnostics** (`from robot_diagnostics import ...`, 0.2.0; the full contract: [contract](../explanation/contract.md), held by `tests/test_live.py`)
+**Live diagnostics** (`from robot_diagnostics import ...`, 0.3.0, [PEP 0004](../peps/0004-metrics-then-gates.md); the full contract: [contract](../explanation/contract.md), held by `tests/test_live*.py` and `tests/test_metrics_then_gates.py`)
 - `ServoDiagnostics`, `CameraDiagnostics`, `RgbdCameraDiagnostics`, `ImuDiagnostics`, `CanBusDiagnostics`, `ComputerDiagnostics`:
-  one frozen spec per robot_msgs reading type; fields are named tasks (`live.Value`, `BoxChart`, `Counter`, `Percent`, `Rate`,
-  `Staleness`, `Heartbeat`, `Flags`, or any `TaskKind`); None turns a task off.
-- `initial_state(spec)`, `observe(spec, dx_state, reading, now) -> dx_state` (pure, plain data, JSON-safe),
-  `diagnose(spec, dx_state, now, path=) -> list[DiagnosticRecord]` (rollup first; a task that could not run is `unknown`, never `ok`;
-  one warming up or on a field never reported stays out of the rollup),
-  `replay(spec, readings)`: the verdicts a component with the same spec would have published.
+  one frozen spec per robot_msgs reading type; fields are metrics (`live.Value`, `BoxChart`, `Counter`, `Percent`, `Rate`,
+  `Staleness`, `Heartbeat`, `Flags`, `Trend`, `Check`: robot_metrics stats plus `source` / `title` / `tick`), `gates` is a `Gates`
+  block keyed `"<metric>"` / `"<metric>.<reading>"`; None turns a metric off; a metric without a gate is tracked, never rolled up;
+  `spec.with_gates({...})` tunes the gates.
+- `initial_state(spec)`, `update(spec, dx_state, reading, now) -> dx_state` and `live.update_metric(spec, dx_state, name, value, now)`
+  (pure, plain data, JSON-safe; `observe` / `record` are their old names), `compute(spec, dx_state, now) -> {name: StatResult}`,
+  `diagnose(spec, dx_state, now, path=) -> list[DiagnosticRecord]` (rollup first; a gate that could not run is `unknown`, never `ok`;
+  one warming up or on a field never reported stays out of the rollup), `replay(spec, readings)`: the verdicts a component with the
+  same spec would have published.
 
 **The package**
-- Version `0.2.0`; one runtime dependency, robot-msgs. Our own modules import with the standard library alone.
+- Version `0.3.0`; runtime dependencies robot-msgs and robot-metrics. Our own modules, and robot_metrics' `stats`, import with the
+  standard library alone.
 
 **Not promised** (present, may change without a version bump): the default threshold numbers in `defaults.py` and the catalog's
 entry list; the arithmetic of the checks without a line above (camera, spectral, ISO 9283, Allan, hysteresis, fidelity, coverage: held
@@ -89,12 +94,12 @@ two rig-specific adapters, `adapters.rack_npz` and `adapters.bam_homed`.
 
 | Module | What it holds |
 |---|---|
-| `robot_diagnostics` (`core`, `registry`) | `Limits`, `Result`, `Evidence`, `judge`, `worst`; the registry (`evaluate`, `register`, `names`, `load_toml`, entry points in group `robotdx.diagnostics`) |
+| `robot_diagnostics` (`core`, `registry`) | `Thresholds` (`Limits`), `Result`, `Evidence`, `judge`, `worst`; the registry (`evaluate`, `register`, `names`, `load_toml`, entry points in group `robotdx.diagnostics`) |
 | `robot_diagnostics.stock` | 35 stock checks: tracking and stop error, repeatability floor, model error and fidelity, coverage, sample rate, fault codes, temperature box, step response, hysteresis, ISO 9283 pose / path accuracy, Allan variance, camera (reprojection, depth plane, sharpness, marker drift), spectral, event interval, staleness, boot continuity, homing repeatability, roll-ups and gate matrices |
 | `robot_diagnostics.stock.jtc` | JTC diagnostics: `JtcMonitor.step(JtcTick)` turns the target, the command sent and the state read back into 25 channels per tick (ros2 JTC error and tolerances, command sent, tick period and missed ticks, torque residual and its low-pass, lead, blocked / contact / collision, overspeed, servo timeout and fault) plus events; `scan` runs the same step over a recording; registered as `jtc.collision`, `jtc.path_margin`, `jtc.tick_period`, `jtc.command_sent`, `jtc.servo_mode` |
 | `robot_diagnostics.catalog`, `defaults` | One catalog entry per part type and check, with default thresholds and where each threshold came from; a proposed limit shows but never gates |
 | `robot_diagnostics.data` | `Trajectory`: a run's columns, each name ending in its unit (`q_rad`, `qd_rad_s`, `temp_c`) |
-| `robot_diagnostics.live` | Live diagnostics: a spec per robot_msgs reading type (`ServoDiagnostics`, `CameraDiagnostics`, ...), `observe` on every read into a plain-data `dx_state`, `diagnose` when publishing ([PEP 0002](../peps/0002-live-diagnostics-inside-the-component.md)) |
+| `robot_diagnostics.live` | Live diagnostics ([PEP 0004](../peps/0004-metrics-then-gates.md)): `kinds` (robot_metrics stats bound to a source), `gates` (`Thresholds` judges, `Levels`, custom functions, `Gates`), `engine` (`update`, `update_metric`, `compute`, `judge`, `diagnose`, `merge_states`, `LiveDiagnostics`), `specs` (one per robot_msgs reading type) |
 | `robot_diagnostics.stream` | Slice a live stream into windows and evaluate each (`monitor`, `windows`) |
 | `robot_diagnostics.record`, `rows` | A Result as a `diagnostics-record/0` status (`to_record` / `from_record`, lossless) and as a table row |
 | `robot_diagnostics.adapters.rack_npz` | Loads a recorded servo run (`.npz`) as a `Trajectory` |
