@@ -8,6 +8,7 @@ grammar the hook is meant to emit.
 from __future__ import annotations
 
 import importlib.util
+import sys
 import re
 from pathlib import Path
 
@@ -19,6 +20,12 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("domain_model_hook", ROOT / "tools" / "mkdocs_hooks" / "domain_model.py")
 hook = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hook)
+# the overrides file lays Zach's diagram fixes over the template's hook, as mkdocs loads them (by their mkdocs.yml path)
+sys.modules["tools/mkdocs_hooks/domain_model.py"] = hook
+overrides_spec = importlib.util.spec_from_file_location(
+    "tools/mkdocs_hooks/domain_model_overrides.py", ROOT / "tools" / "mkdocs_hooks" / "domain_model_overrides.py")
+overrides = importlib.util.module_from_spec(overrides_spec)
+overrides_spec.loader.exec_module(overrides)
 
 TYPE = r"[A-Za-z_]\w*(~[A-Za-z_]\w*~)?( or [A-Za-z_]\w*(~[A-Za-z_]\w*~)?)*"
 LINE = [
