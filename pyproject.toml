@@ -5,8 +5,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "robot-diagnostics"
-version = "0.2.0"
-description = "Robot diagnostics as pure functions: live (a spec per robot_msgs reading type, observe on every read, diagnose when publishing) and offline (diagnose(config, data) -> Result)."
+version = "0.3.0"
+description = "Robot diagnostics as pure functions: metrics (robot_metrics stats) updated from anywhere, computed when you publish, judged by gates; live per robot_msgs reading type and offline (diagnose(config, data) -> Result)."
 readme = "README.md"
 authors = [{ name = "Zach Yamaoka" }]
 license = "MIT"
@@ -26,15 +26,18 @@ classifiers = [
 # WHY robot-msgs and nothing else (Zach, Daily Note 2026-12-10: "Robot diaginstics basically I think just depends on robot_msgs."):
 # live diagnostics read robot_msgs readings and return robot_msgs DiagnosticRecords. Our own modules still import with the standard
 # library alone (robot_msgs is imported where a record is built), so a host lists and configures every check without it.
-# Superseded: "no runtime dependencies" (v0.1's promise, Zach's "zero or one runtime dep" rule for cores, which this keeps).
-dependencies = ["robot-msgs>=0.34.0"]
+# Superseded: "no runtime dependencies" (v0.1's promise, Zach's "zero or one runtime dep" rule for cores).
+# WHY robot-metrics too (0.3.0, PEP 0004; Zach, 2026-12-11: "Numpy dependency is fine. please implement this new strategy"): the
+# live metrics ARE robot_metrics' stats (robot_metrics.stats); robot_diagnostics keeps the gates, specs and rollup on top. The
+# stats module itself is standard library only, so the live path still imports without numpy (tests/test_without_numpy.py).
+dependencies = ["robot-msgs>=0.34.0", "robot-metrics>=0.2.0"]
 
 [project.optional-dependencies]
 # WHY `analysis` (2026-12-10, PEP 0002): what the offline batch checks (stock.*) compute with, so the live path stays pure Python
-# + robot_msgs. Pillow decodes JPEG camera frames; robot-metrics and sim2real hold the formulas the servo checks share
+# + robot_msgs. Pillow decodes JPEG camera frames; robot-metrics (a runtime dependency since 0.3.0) and sim2real hold the formulas the servo checks share
 # (a diagnostic = a metric + a threshold). Each heavy import is lazy (_numpy.py, _robot_metrics.py, _sim2real.py) and raises
 # ModuleNotFoundError naming the missing package, which a host reports as not_run.
-analysis = ["numpy>=1.26", "Pillow>=10", "robot-metrics>=0.1.0", "sim2real>=0.1.0"]
+analysis = ["numpy>=1.26", "Pillow>=10", "sim2real>=0.1.0"]
 # WHY kept: `stock` was this extra's name until 2026-12-10; io-diagnostics installs robot-diagnostics[stock].
 stock = ["robot-diagnostics[analysis]"]
 test = ["pytest>=8", "numpy>=1.26"]

@@ -249,7 +249,8 @@ def test_every_standard_spec_builds_and_every_field_is_a_task_or_a_setting():
         assert names and names[0] == "heartbeat", kind
         for spec_field in dataclasses.fields(spec):
             value = getattr(spec, spec_field.name)
-            assert value is None or is_task(value) or spec_field.name in ("member", "rollup"), (kind, spec_field.name)
+            # PEP 0004: `gates` is a setting too (the spec's gates block)
+            assert value is None or is_task(value) or spec_field.name in ("member", "rollup", "gates"), (kind, spec_field.name)
 
 
 def test_change_a_threshold_with_replace():

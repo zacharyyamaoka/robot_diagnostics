@@ -2,7 +2,9 @@
 the live specs build and ``observe`` / ``results`` run, and running a stock diagnostic raises ModuleNotFoundError for numpy (which
 the host turns into not_run). Proven in a fresh environment holding this package alone (``uv pip install --no-deps``), where numpy
 and robot_msgs are genuinely absent. WHY --no-deps since 0.2.0: the package now declares robot-msgs (PEP 0002), which brings numpy;
-this proves that only building a robot_msgs record needs it, not our code."""
+this proves that only building a robot_msgs record needs it, not our code. Since 0.3.0 (PEP 0004) the live metrics are
+robot_metrics' stats, so robot_metrics' own source is installed beside it (also ``--no-deps``): its ``stats`` module is standard
+library only, and the live path must still run with numpy and robot_msgs absent."""
 
 from __future__ import annotations
 
@@ -11,6 +13,8 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+
+import importlib.util
 
 import pytest
 
@@ -57,8 +61,10 @@ def test_core_registry_and_record_need_no_numpy(tmp_path):
     venv = tmp_path / "venv"
     subprocess.run([UV, "venv", "--quiet", str(venv)], check=True, env=env, cwd=tmp_path, timeout=300)
     python = venv / "bin" / "python"
-    subprocess.run([UV, "pip", "install", "--quiet", "--no-deps", "--python", str(python), str(ROOT)], check=True, env=env,
-                   cwd=tmp_path, timeout=300)
+    # robot_metrics' project root (src layout: <root>/src/robot_metrics/__init__.py), the checkout this suite imports
+    robot_metrics_root = Path(importlib.util.find_spec("robot_metrics").origin).resolve().parents[2]
+    subprocess.run([UV, "pip", "install", "--quiet", "--no-deps", "--python", str(python), str(ROOT), str(robot_metrics_root)],
+                   check=True, env=env, cwd=tmp_path, timeout=300)
     done = subprocess.run([str(python), "-c", PROBE], capture_output=True, text=True, timeout=300, env=env, cwd=tmp_path)
     assert done.returncode == 0, done.stderr[-2000:]
     out = json.loads(done.stdout.strip().splitlines()[-1])

@@ -40,9 +40,13 @@ CONSUMERS = ("robotdx", "sim2real")
 
 
 @dataclass(frozen=True)
-class Limits:
+class Thresholds:
     """Warn/error bounds in the value's own unit. ``None`` = no bound on that side. A value strictly beyond a bound
-    trips it; a value equal to the bound is inside (the same rule as the record's ``Measurement.level``)."""
+    trips it; a value equal to the bound is inside (the same rule as the record's ``Measurement.level``).
+
+    WHY the name (Zach, Daily Note 2026-12-11: "stock functions ... will take in a `Thresholds` that define kinda when
+    somethign is ok, warn, error"): renamed from ``Limits`` (PEP 0004), which stays as an alias so every config, spec and
+    test written with it keeps working."""
 
     warn_low: float | None = None
     warn_high: float | None = None
@@ -55,20 +59,24 @@ class Limits:
             raise ValueError(f"limits must satisfy error_low <= warn_low <= warn_high <= error_high: {self}")
 
     @classmethod
-    def at_most(cls, error: float, warn: float | None = None) -> "Limits":
-        """Lower is better: fail above ``error``, warn above ``warn``."""
+    def at_most(cls, error: float | None = None, warn: float | None = None) -> "Thresholds":
+        """Lower is better: fail above ``error``, warn above ``warn`` (either may be left out)."""
 
         return cls(warn_high=warn, error_high=error)
 
     @classmethod
-    def at_least(cls, error: float, warn: float | None = None) -> "Limits":
-        """Higher is better: fail below ``error``, warn below ``warn``."""
+    def at_least(cls, error: float | None = None, warn: float | None = None) -> "Thresholds":
+        """Higher is better: fail below ``error``, warn below ``warn`` (either may be left out)."""
 
         return cls(warn_low=warn, error_low=error)
 
     @property
     def empty(self) -> bool:
         return all(v is None for v in (self.warn_low, self.warn_high, self.error_low, self.error_high))
+
+
+Limits = Thresholds
+"""Deprecated alias of ``Thresholds`` (its name until 0.3.0, PEP 0004). ``Limits.at_most(70.0, warn=60.0)`` still works."""
 
 
 def finite_or_none(value: Any) -> float | int | None:
@@ -78,7 +86,7 @@ def finite_or_none(value: Any) -> float | int | None:
     return value if math.isfinite(value) else None
 
 
-def judge(value: float | None, limits: Limits) -> tuple[str, str]:
+def judge(value: float | None, limits: Thresholds) -> tuple[str, str]:
     """(verdict, code). No value = not_run; no limits = pass (a reading, not a gate)."""
 
     value = finite_or_none(value)

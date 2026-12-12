@@ -68,7 +68,7 @@ def test_record_and_observe_share_one_task_state():
         observed = observe(spec, observed, servo(t), t)
     mixed = record(spec, mixed, "temperature", 80.0, 0.2)  # a hot sample from another code path
     observed = observe(spec, observed, servo(0.2, temperature=80.0), 0.2)
-    assert mixed["tasks"]["temperature"] == observed["tasks"]["temperature"]
+    assert mixed["metrics"]["temperature"] == observed["metrics"]["temperature"]
     assert by_task(results(spec, mixed, 0.2))["temperature"].verdict == "fail"
 
 
@@ -77,7 +77,7 @@ def test_observe_leaves_a_recorded_task_alone():
     state = initial_state(spec)
     for i in range(20):
         state = observe(spec, state, servo(i * 0.02), i * 0.02)
-    assert state["tasks"]["rate"] == spec.rate.start()
+    assert state["metrics"]["rate"] == spec.rate.start()
     assert source_name(recorded) == "recorded"
 
 
@@ -99,7 +99,7 @@ def test_record_names_the_tasks_when_the_name_is_wrong():
 def test_a_none_value_is_no_sample():
     spec = CallbackDiagnostics()
     state = initial_state(spec)
-    assert record(spec, state, "latency", None, 1.0)["tasks"] == state["tasks"]
+    assert record(spec, state, "latency", None, 1.0)["metrics"] == state["metrics"]
 
 
 def test_record_feeds_diagnose_records():
