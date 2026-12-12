@@ -127,7 +127,7 @@ clock = {id(reading): t for t, reading in recording}
 LEVEL = {"pass": "ok", "warn": "warn", "fail": "error", "not_run": "unknown"}
 spec = ServoPart.Config().dx
 offline = replay(spec, [reading for _, reading in recording], path="bench.servo", now=lambda reading: clock[id(reading)])
-live_said = [(t, r.level, r.code, r.message) for t, r in live]
+live_said = [(t, record.level, record.code, record.message) for t, record in live]
 replay_said = [(t, LEVEL[rs[0].verdict], rs[0].code, to_diagnostic_record(rs[0], stamp=t).message) for t, rs in offline]
 print("offline == live (tick, level, code and message):", replay_said == live_said)
 for (t, record), (_, results_) in list(zip(live, offline))[::3]:
@@ -144,7 +144,7 @@ print("hotter spec, last tick:", LEVEL[what_if[-1][1][0].verdict], what_if[-1][1
 colors = {"ok": "#2e7d32", "warn": "#f9a825", "error": "#c62828", "unknown": "#757575"}
 figure, axes = plt.subplots(figsize=(8, 5))
 rows_y = {"live (component)": 2, "replay, same spec": 1, "replay, hotter spec": 0}
-for label, ticks in (("live (component)", [(t, r.level) for t, r in live]),
+for label, ticks in (("live (component)", [(t, record.level) for t, record in live]),
                      ("replay, same spec", [(t, LEVEL[rs[0].verdict]) for t, rs in offline]),
                      ("replay, hotter spec", [(t, LEVEL[rs[0].verdict]) for t, rs in what_if])):
     axes.scatter([t for t, _ in ticks], [rows_y[label]] * len(ticks), s=260, marker="s", c=[colors[level] for _, level in ticks])

@@ -32,7 +32,7 @@ for name, spec in (("stock", stock), ("hotter", hotter)):
     for reading in readings:
         dx_state = update(spec, dx_state, reading, reading.header.stamp)
     records = diagnose(spec, dx_state, readings[-1].header.stamp, path="bench.j1")
-    temperature = next(r for r in records if r.path.endswith(".temperature"))
+    temperature = next(record for record in records if record.path.endswith(".temperature"))
     verdicts[name] = temperature
     print(f"{name:6s} rollup {records[0].level:5s} | temperature {temperature.level:5s} {temperature.code}")
 
@@ -41,8 +41,8 @@ for name, spec in (("stock", stock), ("hotter", hotter)):
 
 colors = {"ok": "#2e7d32", "warn": "#f9a825", "error": "#c62828"}
 figure, axes = plt.subplots(figsize=(8, 5))
-t = np.array([r.header.stamp for r in readings])
-axes.plot(t, [float(r.temperature[0]) for r in readings], color="#333", lw=2, label="temperature")
+t = np.array([reading.header.stamp for reading in readings])
+axes.plot(t, [float(reading.temperature[0]) for reading in readings], color="#333", lw=2, label="temperature")
 for name, warn, error, x in (("stock", 60, 70, 2.0), ("hotter", 80, 90, 12.0)):
     axes.hlines([warn], x, x + 6, color=colors["warn"], lw=3)
     axes.hlines([error], x, x + 6, color=colors["error"], lw=3)

@@ -72,7 +72,7 @@ finally:
     servo.close()
 
 for t, volts, records in ticks[::4]:
-    voltage = next(r for r in records if r.path.endswith(".voltage"))
+    voltage = next(record for record in records if record.path.endswith(".voltage"))
     print(f"t = {t:4.1f} s  bus {volts:4.1f} V  rollup {records[0].level:5s}  voltage {voltage.level:5s} {voltage.code}")
 
 # %%
@@ -80,9 +80,9 @@ for t, volts, records in ticks[::4]:
 
 colors = {"ok": "#2e7d32", "warn": "#f9a825", "error": "#c62828", "unknown": "#757575"}
 figure, axes = plt.subplots(figsize=(8, 5))
-axes.plot([t for t, _, _ in ticks], [v for _, v, _ in ticks], color="#333", lw=2, label="bus voltage (twin)")
-axes.scatter([t for t, _, _ in ticks], [v for _, v, _ in ticks], s=70, zorder=3,
-             c=[colors[next(r for r in rs if r.path.endswith(".voltage")).level] for _, _, rs in ticks])
+axes.plot([t for t, _, _ in ticks], [volts for _, volts, _ in ticks], color="#333", lw=2, label="bus voltage (twin)")
+axes.scatter([t for t, _, _ in ticks], [volts for _, volts, _ in ticks], s=70, zorder=3,
+             c=[colors[next(record for record in records if record.path.endswith(".voltage")).level] for _, _, records in ticks])
 axes.axhspan(30, 45, color="#2e7d32", alpha=0.1, label="rack band 30-45 V (proposed)")
 axes.set(xlabel="time (s)", ylabel="bus voltage (V)", ylim=(25, 40), title="MoteusServoDiagnostics on driver_moteus' twin")
 axes.legend(loc="lower left", fontsize=11)

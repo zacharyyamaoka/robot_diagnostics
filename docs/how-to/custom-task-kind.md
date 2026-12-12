@@ -1,5 +1,14 @@
 # Your own judge, your own metric
 
+```mermaid
+flowchart LR
+  fn[a module-level judge function] --> gates[spec.with_gates]
+  gates --> diag[diagnose]
+  stat[or a Stat: empty, update, merge, compute] --> field[a spec field]
+  field --> diag
+  diag --> records([level, code, message])
+```
+
 Most custom logic is a **judge**, not a new metric: any module-level function of a metric's computed result, put in the
 spec's gates block. It returns `(level, code, message)` or `(level, message)` (level ok / warn / error / unknown), a number
 (judged against the gate's `thresholds`), a bool, a `Judged`, or None (could not tell). A judge that raises is `unknown`

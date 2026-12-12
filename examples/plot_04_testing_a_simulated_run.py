@@ -30,8 +30,8 @@ def simulate_servo(seconds: float = 120.0, ambient: float = 30.0, rise: float = 
     rng = np.random.default_rng(seed)
     t = np.cumsum(np.full(int(seconds * 50), 0.02) + rng.normal(0.0, 0.002, int(seconds * 50)))
     board = ambient + rise * (1.0 - np.exp(-t / 40.0)) + rng.normal(0.0, 0.2, t.size)
-    return [ServoState(name=("j1",), position=np.zeros(1), temperature=np.array([b]), voltage=np.array([24.0]),
-                       fault=np.array([0]), header=Header(stamp=float(s))) for s, b in zip(t, board)]
+    return [ServoState(name=("j1",), position=np.zeros(1), temperature=np.array([board_temperature]), voltage=np.array([24.0]),
+                       fault=np.array([0]), header=Header(stamp=float(stamp))) for stamp, board_temperature in zip(t, board)]
 
 
 def judged(readings: list[ServoState]) -> dict:
@@ -39,13 +39,13 @@ def judged(readings: list[ServoState]) -> dict:
     for reading in readings:
         state = update(RUN_SPEC, state, reading, reading.header.stamp)
     end = readings[-1].header.stamp
-    return {r.subject.rsplit(".", 1)[-1]: r for r in judge(RUN_SPEC, state, end, "sim.j1")}, compute(RUN_SPEC, state, end)
+    return {record.subject.rsplit(".", 1)[-1]: record for record in judge(RUN_SPEC, state, end, "sim.j1")}, compute(RUN_SPEC, state, end)
 
 
 def test_the_servo_stays_cool_and_reads_at_rate(readings: list[ServoState]) -> None:
     records, _ = judged(readings)
-    failing = [f"{r.code}: {r.message}" for name, r in records.items() if name != "j1" and r.verdict not in ("pass",)
-               and r.code.split(".")[-1] not in ("NotApplicable",)]
+    failing = [f"{record.code}: {record.message}" for name, record in records.items() if name != "j1" and record.verdict not in ("pass",)
+               and record.code.split(".")[-1] not in ("NotApplicable",)]
     assert records["j1"].verdict == "pass", "\n".join(failing)
 
 
@@ -61,7 +61,7 @@ except AssertionError as failure:
 figure, axes = plt.subplots(figsize=(8, 4.5))
 for label, readings, color in (("cool run (pass)", cool, "#2e7d32"), ("hot run (fail)", hot, "#c62828")):
     _, numbers = judged(readings)
-    axes.plot([r.header.stamp for r in readings], [float(r.temperature[0]) for r in readings], color=color, lw=0.8,
+    axes.plot([reading.header.stamp for reading in readings], [float(reading.temperature[0]) for reading in readings], color=color, lw=0.8,
               label=f"{label}: max {numbers['temperature']['max']:.1f}, p95 {numbers['temperature']['p95']:.1f} Cel")
 axes.axhline(60.0, color="#f9a825", ls="--", label="gate temperature.max: warn above 60")
 axes.axhline(70.0, color="#c62828", ls=":", label="gate temperature.max: error above 70")

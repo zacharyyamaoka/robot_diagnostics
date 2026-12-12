@@ -58,7 +58,7 @@ colors = {"ok": "#2e7d32", "warn": "#f9a825", "error": "#c62828", "unknown": "#7
 times = [now for now, _, _ in ticks]
 figure, (rate_axes, stamp_axes) = plt.subplots(2, 1, figsize=(8, 5), sharex=True)
 for axes, name, label in ((rate_axes, "frame_rate", "frame rate (Hz)"), (stamp_axes, "stamp", "stamp age (s)")):
-    values = [next(r.value for r in judged if r.subject == name) for _, _, judged in ticks]
+    values = [next(record.value for record in judged if record.subject == name) for _, _, judged in ticks]
     values = [np.nan if value is None else value for value in values]
     axes.plot(times, values, color="#333", lw=1.5)
     axes.scatter(times, values, c=[colors[rows[name].level] for _, rows, _ in ticks], s=40, zorder=3)

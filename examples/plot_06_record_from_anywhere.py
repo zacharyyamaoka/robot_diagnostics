@@ -51,7 +51,7 @@ for i in range(int(25 * 50)):
         plans.append((now, took))
         next_plan = now + (1 / 6 if struggling else 0.1)
     if now >= next_tick - 1e-9:  # the 1 Hz dx tick
-        records = {r.path.rsplit(".", 1)[-1]: r for r in diagnose(spec, dx_state, now, path="cell.j1")}
+        records = {record.path.rsplit(".", 1)[-1]: record for record in diagnose(spec, dx_state, now, path="cell.j1")}
         ticks.append((now, records["j1"], records["plan_rate"], records["plan_time"]))
         next_tick = now + 1.0
 
@@ -60,7 +60,7 @@ for now, rollup, rate, took in ticks[8:20:2]:
 
 colors = {"ok": "#2e7d32", "warn": "#f9a825", "error": "#c62828", "unknown": "#757575"}
 figure, axes = plt.subplots(figsize=(8, 5))
-axes.plot([t for t, _ in plans], [1000 * d for _, d in plans], color="#333", lw=1.5, label="plan time (recorded)")
+axes.plot([t for t, _ in plans], [1000 * plan_time for _, plan_time in plans], color="#333", lw=1.5, label="plan time (recorded)")
 axes.axhline(20, color=colors["warn"], ls="--", label="warn above 20 ms")
 for now, rollup, _, _ in ticks:
     axes.scatter(now, 62, s=70, color=colors[rollup.level], zorder=3)

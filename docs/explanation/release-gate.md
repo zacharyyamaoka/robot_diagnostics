@@ -1,5 +1,15 @@
 # Release gate
 
+```mermaid
+flowchart LR
+  clean([clean environment, no device]) --> api[tests/test_api.py: every API promise]
+  clean --> suite[full suite, twice in a row]
+  api --> gate{both pass?}
+  suite --> gate
+  gate -->|yes| released([v0.1 released])
+  gate -->|no| blocked([not released])
+```
+
 robot_diagnostics v0.1 is released when two things hold, from a clean environment (`VIRTUAL_ENV` cleared, no device opened):
 
 1. every promise on the [API](../reference/api.md) page passes its own test in `tests/test_api.py`;

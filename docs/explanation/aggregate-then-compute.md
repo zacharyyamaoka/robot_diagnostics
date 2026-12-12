@@ -1,5 +1,13 @@
 # Aggregate fast, compute on publish
 
+```mermaid
+flowchart LR
+  read([every read, 50 to 1000 Hz]) --> update[update: fold into running sums]
+  update --> state[(dx_state: plain data in the component's State)]
+  state --> diag[diagnose, ~1 Hz: merge, compute, gates judge]
+  diag --> records([DiagnosticRecords])
+```
+
 A servo is read 50 to 1000 times a second; nobody reads its diagnostics more than once a second. So the work splits in two:
 
 Since 0.3.0 ([PEP 0004](../peps/0004-metrics-then-gates.md)) the two halves have Zach's names: **update** the metrics anywhere

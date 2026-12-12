@@ -1,5 +1,5 @@
 # Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
-_commit: 2fb92ea
+_commit: 59e648f
 _src_path: gh:zacharyyamaoka/package_template
 author: Zach Yamaoka
 kind: library
@@ -10,6 +10,7 @@ name: robot-diagnostics
 one_line: A part's robot_msgs readings in -> live diagnostics (dx_state, DiagnosticRecords)
     out; offline checks over runs
 owner: zacharyyamaoka
+repo: robot_diagnostics
 summary: 'Robot diagnostics as pure functions. Live: a spec per robot_msgs reading
     type (pure data), observe on every read into a plain-data dx_state kept in the
     component''s State, diagnose when publishing. Offline: stock checks diagnose(config,

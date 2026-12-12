@@ -6,6 +6,15 @@ then gates since 0.3.0 ([PEP 0004](../peps/0004-metrics-then-gates.md)); the off
 half's promises are the [API](../reference/api.md) page, each held by a test in
 `tests/test_api.py` ([release gate](release-gate.md)).
 
+```mermaid
+flowchart LR
+  spec([a spec + readings + now]) --> live[update / judge / diagnose]
+  live --> records([dx_state, Results, DiagnosticRecords, health])
+  runs([recorded runs + a config]) --> offline[stock checks: diagnose]
+  offline --> result([Result per check])
+  live -.-> refused{{unknown, never ok: a check that could not run}}
+```
+
 ## Live: in
 
 - **A spec**: an instance of `Diagnostics` or a subclass (`ServoDiagnostics`, `CameraDiagnostics`, `RgbdCameraDiagnostics`,

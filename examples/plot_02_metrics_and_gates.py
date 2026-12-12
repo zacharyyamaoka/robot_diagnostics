@@ -63,12 +63,12 @@ for record in diagnose(spec, dx, ticks[-1][0], path="bench.j1"):
 
 colors = {"ok": "#2e7d32", "warn": "#f9a825", "error": "#c62828", "unknown": "#757575"}
 figure, axes = plt.subplots(figsize=(8, 5))
-axes.plot([t for t, *_ in ticks], [m for _, m, _, _ in ticks], color="#333", label="temperature.max (10 s window)")
+axes.plot([t for t, *_ in ticks], [max_temperature for _, max_temperature, _, _ in ticks], color="#333", label="temperature.max (10 s window)")
 axes.axhline(60.0, color=colors["warn"], ls="--", label="gate: warn above 60")
 axes.axhline(70.0, color=colors["error"], ls="--", label="gate: error above 70")
-axes.scatter([t for t, *_ in ticks], [74.0] * len(ticks), c=[colors[r.level] for _, _, r, _ in ticks], s=30,
+axes.scatter([t for t, *_ in ticks], [74.0] * len(ticks), c=[colors[record.level] for _, _, record, _ in ticks], s=30,
              label="stock gates' verdict")
-axes.scatter([t for t, *_ in ticks], [76.5] * len(ticks), c=[colors[r.level] for *_, r in ticks], s=30, marker="s",
+axes.scatter([t for t, *_ in ticks], [76.5] * len(ticks), c=[colors[record.level] for *_, record in ticks], s=30, marker="s",
              label="with_gates(max 80 / warn 72)")
 axes.set(xlabel="time (s)", ylabel="Cel", title="Gates judge the computed readings", ylim=(35, 79))
 axes.legend(loc="lower right", fontsize=9)

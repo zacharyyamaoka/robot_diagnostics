@@ -66,7 +66,7 @@ for i in range(int(30 * 50)):
     positions.append((now, position / DEG))
     depths.append((now, depth))
     if now >= next_tick - 1e-9:
-        records = {r.path.rsplit(".", 1)[-1]: r for r in diagnose(spec, dx_state, now, path="j1")}
+        records = {record.path.rsplit(".", 1)[-1]: record for record in diagnose(spec, dx_state, now, path="j1")}
         ticks.append((now, records["jitter"], records["queue"]))
         next_tick = now + 1.0
 
@@ -76,11 +76,11 @@ for now, jitter, queue in ticks[5::4]:
 
 colors = {"ok": "#2e7d32", "warn": "#f9a825", "error": "#c62828", "unknown": "#757575"}
 figure, (top, bottom) = plt.subplots(2, 1, figsize=(8, 5), sharex=True)
-top.plot([t for t, _ in positions], [p for _, p in positions], color="#333", lw=0.8)
+top.plot([t for t, _ in positions], [position for _, position in positions], color="#333", lw=0.8)
 top.scatter([t for t, _, _ in ticks], [1.4] * len(ticks), c=[colors[j.level] for _, j, _ in ticks], s=40, zorder=3)
 top.text(0.0, 1.55, "hold jitter verdict (peak_to_peak)", fontsize=10)
 top.set(ylabel="position (deg)", title="Check(fn): your function, judged on the dx tick", ylim=(-1.6, 1.9))
-bottom.plot([t for t, _ in depths], [d for _, d in depths], color="#333", lw=1.5)
+bottom.plot([t for t, _ in depths], [depth for _, depth in depths], color="#333", lw=1.5)
 bottom.scatter([t for t, _, _ in ticks], [125] * len(ticks), c=[colors[q.level] for _, _, q in ticks], s=40, zorder=3)
 bottom.text(0.0, 132, "command queue verdict (queue_level)", fontsize=10)
 bottom.set(xlabel="time (s)", ylabel="queue depth", ylim=(0, 145))

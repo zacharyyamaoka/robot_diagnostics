@@ -43,17 +43,17 @@ class Trend:
             return state
         x, index = float(value), math.floor(now / (self.window_s / self.buckets))
         if state and state[-1][0] == index:
-            _, n, st, sx, stt, stx = state[-1]
-            return state[:-1] + [[index, n + 1, st + now, sx + x, stt + now * now, stx + now * x]]
-        return [b for b in state if b[0] > index - self.buckets] + [[index, 1, now, x, now * now, now * x]]
+            _, n, sum_time, sum_value, sum_time_squared, sum_time_value = state[-1]
+            return state[:-1] + [[index, n + 1, sum_time + now, sum_value + x, sum_time_squared + now * now, sum_time_value + now * x]]
+        return [bucket for bucket in state if bucket[0] > index - self.buckets] + [[index, 1, now, x, now * now, now * x]]
 
     def judge(self, state, now):
         first = math.floor(now / (self.window_s / self.buckets)) - self.buckets + 1
-        n, st, sx, stt, stx = (sum(b[k] for b in state if b[0] >= first) for k in range(1, 6))
-        spread = n * stt - st * st
+        n, sum_time, sum_value, sum_time_squared, sum_time_value = (sum(bucket[k] for bucket in state if bucket[0] >= first) for k in range(1, 6))
+        spread = n * sum_time_squared - sum_time * sum_time
         if n < 3 or spread <= 0:
             return Judged("not_run", None, self.unit, "slope", self.limits, "TooFewReadings", f"{n} readings in the window")
-        slope = round((n * stx - st * sx) / spread * 60.0, 6)  # WHY rounded: a flat line fits to 1e-13, not 0
+        slope = round((n * sum_time_value - sum_time * sum_value) / spread * 60.0, 6)  # WHY rounded: a flat line fits to 1e-13, not 0
         verdict, code = judge(slope, self.limits)
         return Judged(verdict, slope, self.unit, "slope", self.limits, code, f"rising {slope:+.2f} {self.unit} over {n} reads")
 
@@ -72,7 +72,7 @@ for i in range(int(180 * 50)):
                          fault=np.array([0]), header=Header(stamp=now))
     dx_state = update(spec, dx_state, reading, now)
     if last_tick is None or now - last_tick >= 5.0:  # every 5 s here, to keep the print short
-        records = {r.path.rsplit(".", 1)[-1]: r for r in diagnose(spec, dx_state, now, path="bench.j1")}
+        records = {record.path.rsplit(".", 1)[-1]: record for record in diagnose(spec, dx_state, now, path="bench.j1")}
         ticks.append((now, temperature, records))
         last_tick = now
 
@@ -82,8 +82,8 @@ for now, temperature, records in ticks[10::4]:
 
 colors = {"ok": "#2e7d32", "warn": "#f9a825", "error": "#c62828", "unknown": "#757575"}
 figure, axes = plt.subplots(figsize=(8, 5))
-axes.plot([t for t, _, _ in ticks], [c for _, c, _ in ticks], color="#333", lw=2, label="temperature")
-axes.scatter([t for t, _, _ in ticks], [c for _, c, _ in ticks], s=60, zorder=3,
+axes.plot([t for t, _, _ in ticks], [celsius for _, celsius, _ in ticks], color="#333", lw=2, label="temperature")
+axes.scatter([t for t, _, _ in ticks], [celsius for _, celsius, _ in ticks], s=60, zorder=3,
              c=[colors[records["heating"].level] for _, _, records in ticks], label="heating-trend verdict")
 axes.axhline(60, color=colors["warn"], ls="--", label="temperature warn (60 Cel)")
 axes.set(xlabel="time (s)", ylabel="temperature (Cel)", title="a custom Trend task warns on the rise, not the level")

@@ -1,5 +1,13 @@
 # Dependencies
 
+```mermaid
+flowchart LR
+  msgs[robot-msgs: readings in, DiagnosticRecord out] --> pkg[robot-diagnostics]
+  metrics[robot-metrics: stats, numpy] --> pkg
+  analysis[analysis extra: numpy, Pillow, sim2real] -.-> offline[offline checks]
+  pkg --> offline
+```
+
 Moved here from the README's `## Install` and `## Dependencies` (Zach, 2026-12-11: README is a card).
 
 ## Install

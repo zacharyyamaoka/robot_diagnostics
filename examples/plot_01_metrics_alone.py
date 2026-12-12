@@ -37,13 +37,13 @@ for now, temp, hz in computed[5::10]:
 
 times = [now for now, _, _ in computed]
 figure, (top, bottom) = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
-top.fill_between(times, [r["min"] for _, r, _ in computed], [r["max"] for _, r, _ in computed], color="#90caf9",
+top.fill_between(times, [stats["min"] for _, stats, _ in computed], [stats["max"] for _, stats, _ in computed], color="#90caf9",
                  label="min to max over the last 10 s")
-top.plot(times, [r["p95"] for _, r, _ in computed], color="#1565c0", label="p95")
-top.plot(times, [r["mean"] for _, r, _ in computed], color="#333", ls="--", label="mean")
+top.plot(times, [stats["p95"] for _, stats, _ in computed], color="#1565c0", label="p95")
+top.plot(times, [stats["mean"] for _, stats, _ in computed], color="#333", ls="--", label="mean")
 top.set(ylabel="board temperature (Cel)", title="Metrics only: the numbers, no verdicts")
 top.legend(loc="lower right", fontsize=10)
-gaps = [(now, r["max_gap"] * 1000) for now, _, r in computed if r.ok]  # the first compute has one stamp: no rate yet (r.reason)
+gaps = [(now, rate["max_gap"] * 1000) for now, _, rate in computed if rate.ok]  # the first compute has one stamp: no rate yet (rate.reason)
 bottom.plot([now for now, _ in gaps], [gap for _, gap in gaps], color="#6a1b9a", label="longest gap (ms)")
 bottom.set(xlabel="time (s)", ylabel="longest gap (ms)")
 bottom.legend(loc="upper left", fontsize=10)

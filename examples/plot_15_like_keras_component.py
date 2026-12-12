@@ -134,15 +134,15 @@ text = json.dumps(dataclasses.asdict(saved))
 fresh = ServoPart(driver=None)
 set_state(fresh, ServoPart.State(**json.loads(text)))
 now = saved.dx_state["t"]
-before = [(r.path, r.level, r.code, r.message) for r in diagnose(servo.config.dx, saved.dx_state, now, path="bench.servo")]
-after = [(r.path, r.level, r.code, r.message) for r in diagnose(fresh.config.dx, fresh.state.dx_state, now, path="bench.servo")]
+before = [(record.path, record.level, record.code, record.message) for record in diagnose(servo.config.dx, saved.dx_state, now, path="bench.servo")]
+after = [(record.path, record.level, record.code, record.message) for record in diagnose(fresh.config.dx, fresh.state.dx_state, now, path="bench.servo")]
 print(f"dx_state: {len(text)} bytes of JSON, {saved.dx_state['readings']} readings folded in")
 print("same diagnostics after the round trip:", before == after)
 
 colors = {"ok": "#2e7d32", "warn": "#f9a825", "error": "#c62828", "unknown": "#757575"}
 figure, axes = plt.subplots(figsize=(8, 5))
 start = reads[0].header.stamp
-axes.plot([r.header.stamp - start for r in reads], [float(r.temperature[0]) for r in reads], color="#333", lw=1.5,
+axes.plot([reading.header.stamp - start for reading in reads], [float(reading.temperature[0]) for reading in reads], color="#333", lw=1.5,
           label="board temperature (every read)")
 for t, record in published:
     axes.axvline(t, color=colors[record.level], lw=4, alpha=0.6)

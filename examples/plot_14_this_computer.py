@@ -83,11 +83,11 @@ for record in records:
 
 limits = {"cpu_percent": 90.0, "memory_percent": 90.0, "disk_free_percent": 5.0}
 colors = {"ok": "#2e7d32", "warn": "#f9a825", "error": "#c62828", "unknown": "#757575"}
-by_task = {r.path.rsplit(".", 1)[-1]: r for r in records[1:]}
+by_task = {record.path.rsplit(".", 1)[-1]: record for record in records[1:]}
 figure, axes = plt.subplots(figsize=(8, 5))
 names = ["cpu_percent", "memory_percent", "disk_free_percent"]
 tasks = ["cpu", "memory", "disk_free"]
-means = [sum(h[name] for h in history) / len(history) for name in names]
+means = [sum(sample[name] for sample in history) / len(history) for name in names]
 axes.bar(range(3), means, color=[colors[by_task[task].level] for task in tasks], width=0.6)
 for x, name in enumerate(names):
     axes.hlines(limits[name], x - 0.4, x + 0.4, color="#c62828", ls="--")

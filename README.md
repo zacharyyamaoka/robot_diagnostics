@@ -10,7 +10,7 @@ keep them. tests/test_readme.py runs the quick start and checks the output shown
 ![robot-diagnostics: the first gallery example's result](docs/assets/hero.png)
 
 <!-- --8<-- [start:overview] -->
-**A part's robot_msgs readings in -> live diagnostics (dx_state, DiagnosticRecords) out; offline checks over runs.**
+**A part's robot_msgs readings in -> live diagnostics (dx_state, DiagnosticRecords) out; offline checks over runs**
 
 📖 **[Docs](https://zacharyyamaoka.github.io/robot_diagnostics/)** · [Gallery](https://zacharyyamaoka.github.io/robot_diagnostics/gallery/) · [API](https://zacharyyamaoka.github.io/robot_diagnostics/reference/api/) · [Decisions](https://zacharyyamaoka.github.io/robot_diagnostics/peps/)
 <!-- --8<-- [end:overview] -->
