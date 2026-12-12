@@ -11,7 +11,7 @@ tasks your part has and the type does not. Field order is the record order; the 
   `unlisted` for the rest. A code present now sets the level; a code that cleared warns for the window. The record code is
   `<code>.<value>`: `MoteusFault.33`.
 - A source can be a function of the reading (`limiter_engaged`) when the number is derived.
-- `ServoDiagnostics.with_settings(ServoSettings)` adds `saturation` and `overspeed` from the part's own caps; a subclass
+- `ServoDiagnostics.with_settings(ServoConfig)` adds `saturation` and `overspeed` from the part's own caps; a subclass
   inherits it.
 
 What it printed (driver_moteus' firmware twin, supply sagging 36 to 27 V):

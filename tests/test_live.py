@@ -16,7 +16,7 @@ import pytest
 
 pytest.importorskip("robot_msgs")
 
-from robot_msgs.control import CanBusStatus, ServoSettings, ServoState  # noqa: E402
+from robot_msgs.control import CanBusStatus, ServoConfig, ServoState  # noqa: E402
 from robot_msgs.sensor import Image, RgbdFrame  # noqa: E402
 from robot_msgs.std import DiagnosticRecord, Header, Metrics  # noqa: E402
 
@@ -277,17 +277,17 @@ def test_extend_a_spec_for_a_part_by_subclassing():
 
 
 def test_with_settings_adds_saturation_and_overspeed_from_the_caps():
-    spec = ServoDiagnostics().with_settings(ServoSettings(max_effort=2.0, max_velocity=3.0))
+    spec = ServoDiagnostics().with_settings(ServoConfig(max_effort=2.0, max_velocity=3.0))
     state, t = run(spec, [lambda t: servo(t, effort=1.99 if t < 0.1 else 0.0, velocity=4.0 if t > 0.3 else 0.0)] * 20)
     rows = by_task(diagnose(spec, state, t, path="j1"))
     assert rows["saturation"].level == "warn" and rows["overspeed"].level == "warn"
-    assert ServoDiagnostics().with_settings(ServoSettings()) == ServoDiagnostics()
+    assert ServoDiagnostics().with_settings(ServoConfig()) == ServoDiagnostics()
 
 
 def test_a_task_added_after_the_state_was_made_starts_on_its_first_read():
     spec = ServoDiagnostics()
     state, t = run(spec, [servo] * 5)
-    wider = spec.with_settings(ServoSettings(max_effort=2.0))
+    wider = spec.with_settings(ServoConfig(max_effort=2.0))
     state = observe(wider, state, servo(t + 0.02, effort=1.99), t + 0.02)
     assert by_task(diagnose(wider, state, t + 0.02))["saturation"].level == "warn"
 
@@ -439,7 +439,7 @@ def test_metrics_carry_the_numbers_the_flat_record_leaves_out():
 
 
 def test_observe_costs_tens_of_microseconds_for_a_servo():
-    spec = ServoDiagnostics().with_settings(ServoSettings(max_effort=2.0, max_velocity=3.0))
+    spec = ServoDiagnostics().with_settings(ServoConfig(max_effort=2.0, max_velocity=3.0))
     state, t = run(spec, [servo] * 50)
     reading = servo(0.0)
     count = 5000
@@ -514,7 +514,7 @@ def _no_radians(text: str) -> bool:
 
 
 def test_overspeed_shows_degrees_per_second():
-    spec = ServoDiagnostics().with_settings(ServoSettings(max_effort=2.0, max_velocity=3.0))
+    spec = ServoDiagnostics().with_settings(ServoConfig(max_effort=2.0, max_velocity=3.0))
     state, t = run(spec, [lambda t: servo(t, velocity=4.0)] * 3)
     message = by_task(diagnose(spec, state, t, path="j1"))["overspeed"].message
     assert _no_radians(message) and "deg/s" in message and "189.1" in message, message  # 3.3 rad/s = 189.1 deg/s
@@ -546,7 +546,7 @@ def test_every_task_kind_shows_angles_in_degrees(unit, shown, number):
 
 def test_no_standard_spec_shows_radians():
     """Every record of every standard spec, driven past its limits: no message shows rad or mrad."""
-    settings = ServoSettings(max_effort=2.0, max_velocity=3.0)
+    settings = ServoConfig(max_effort=2.0, max_velocity=3.0)
     servo_spec = ServoDiagnostics().with_settings(settings)
     state, t = run(servo_spec, [lambda t: servo(t, velocity=4.0, effort=2.0, temperature=80.0, fault=3)] * 5)
     messages = [r.message for r in diagnose(servo_spec, state, t, path="j1")]

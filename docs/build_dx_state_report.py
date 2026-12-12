@@ -36,7 +36,7 @@ def jpeg(path: Path, width: int = 1100, quality: int = 72) -> str:
 def cost() -> dict[str, float]:
     """Per-read observe cost (servo, camera 480x640) and one diagnose, median of 5 runs, on this machine."""
     import numpy as np
-    from robot_msgs.control import ServoSettings, ServoState
+    from robot_msgs.control import ServoConfig, ServoState
     from robot_msgs.sensor import Image
     from robot_msgs.std import Header
 
@@ -59,7 +59,7 @@ def cost() -> dict[str, float]:
                        voltage=np.array([24.0]), fault=np.array([0]), header=Header(stamp=1.0))
     frame = Image(data=np.random.default_rng(0).integers(0, 255, (480, 640, 3), dtype=np.uint8), encoding="rgb8",
                   header=Header(stamp=1.0))
-    servo_read, servo_diag = per_call(ServoDiagnostics().with_settings(ServoSettings(max_effort=2.0, max_velocity=3.0)), servo, 5000)
+    servo_read, servo_diag = per_call(ServoDiagnostics().with_settings(ServoConfig(max_effort=2.0, max_velocity=3.0)), servo, 5000)
     camera_read, camera_diag = per_call(CameraDiagnostics(), frame, 2000)
     return {"servo_observe_us": servo_read * 1e6, "servo_diagnose_ms": servo_diag * 1e3,
             "camera_observe_us": camera_read * 1e6, "camera_diagnose_ms": camera_diag * 1e3}
@@ -70,7 +70,7 @@ def before_after() -> list[tuple[str, str, str]]:
     per row: the old per-step rule's finding (robot_components main 35152e4) and ServoDiagnostics' rollup on the same reads
     (100 reads of each condition at 100 Hz after 1 s of healthy reads, a fresh state per row, diagnosed after the last read)."""
     import numpy as np
-    from robot_msgs.control import ServoSettings, ServoState
+    from robot_msgs.control import ServoConfig, ServoState
     from robot_msgs.std import Header
 
     from robot_diagnostics import ServoDiagnostics, diagnose, initial_state, observe
@@ -89,7 +89,7 @@ def before_after() -> list[tuple[str, str, str]]:
         saturation_fraction: float = 0.98
         overspeed_fraction: float = 1.1
 
-    settings = ServoSettings(max_effort=2.0, max_velocity=3.0, watchdog_timeout=0.1)
+    settings = ServoConfig(max_effort=2.0, max_velocity=3.0, watchdog_timeout=0.1)
     spec = ServoDiagnostics().with_settings(settings)
     healthy = dict(position=0.0, velocity=0.0, effort=0.0, temperature=30.0, fault=0)
     rows = []

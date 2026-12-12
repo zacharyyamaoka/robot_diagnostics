@@ -70,7 +70,7 @@ OVERSPEED_FRACTION = 1.1
 @dataclass(frozen=True)
 class ServoDiagnostics(Diagnostics):
     """A servo's live diagnostics from its robot_msgs ``ServoState`` readings (one servo: ``member`` picks it from a multi-servo
-    state). ``saturation`` and ``overspeed`` need the part's effort and velocity caps: ``with_settings(ServoSettings)`` fills them."""
+    state). ``saturation`` and ``overspeed`` need the part's effort and velocity caps: ``with_settings(ServoConfig)`` fills them."""
 
     # WHY warn at 3 periods of 50 Hz (0.06 s): GAP_FACTOR; the part stopped answering for three of its ticks
     heartbeat: Heartbeat | None = Heartbeat(limits=at_most(STALE_ERROR_S, warn=GAP_FACTOR / SERVO_HZ), limits_from="proposed")
@@ -96,7 +96,7 @@ class ServoDiagnostics(Diagnostics):
     overspeed: Percent | None = None
 
     def with_settings(self, settings: Any) -> ServoDiagnostics:
-        """This spec with ``saturation`` / ``overspeed`` set from a robot_msgs ``ServoSettings``' ``max_effort`` /
+        """This spec with ``saturation`` / ``overspeed`` set from a robot_msgs ``ServoConfig``' ``max_effort`` /
         ``max_velocity`` (a cap that is None or 0 leaves its task off). Pure: a new spec."""
 
         changes: dict[str, Any] = {}
