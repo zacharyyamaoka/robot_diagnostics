@@ -1,5 +1,10 @@
 # Changelog
 
+Every release of robot-diagnostics, newest first. Each entry was a change fragment in
+[changes/](https://github.com/zacharyyamaoka/robot_diagnostics/blob/main/changes/README.md) until `tools/release.py` collected it.
+
+<!-- towncrier release notes start -->
+
 ## 0.4.1 — 2026-12-12
 
 - **robot-metrics 0.4.0's names** (its PEP 0004; Zach, 2026-12-12): the stock checks compute through `TrackingError`
