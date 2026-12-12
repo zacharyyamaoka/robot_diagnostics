@@ -76,6 +76,10 @@ def test_gates_block_is_frozen_ordered_and_tuned_with_or():
     assert hash(gates) == hash(Gates(gates.items)) and not callable(gates)
     with pytest.raises(AttributeError):
         gates.items = ()
+    import copy
+    import pickle
+
+    assert copy.deepcopy(gates) == gates == pickle.loads(pickle.dumps(gates)) and copy.copy(ServoDiagnostics()) == ServoDiagnostics()
     with pytest.raises(ValueError):
         Gates({"a.b.c": at_most(1.0)})
     with pytest.raises(ValueError):

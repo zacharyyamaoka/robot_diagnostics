@@ -260,6 +260,9 @@ class Gates:
     def __setattr__(self, name: str, value: Any) -> None:
         raise AttributeError("Gates is frozen: use gates | {...} for a new block")
 
+    def __reduce__(self) -> tuple:  # copy, deepcopy and pickle rebuild it through __init__ (a component's Config is copied)
+        return (Gates, (self.items,))
+
     def __iter__(self) -> Iterator[tuple[str, Gate]]:
         return iter(self.items)
 
