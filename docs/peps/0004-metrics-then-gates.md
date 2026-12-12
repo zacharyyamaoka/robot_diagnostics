@@ -8,7 +8,7 @@ date: 2026-12-11
 decided_by: Zach
 supersedes: ["[[0002-live-diagnostics-inside-the-component]]", "[[0003-more-control-record-ticks-check]]"]
 superseded_by:
-related: ["[[Daily Note - Dec 11 2026]]", "[[Decisions/robot_metrics/0002-plain-stats-live-and-whole-run|robot_metrics 0002]]"]
+related: ["[[Daily Note - Dec 11 2026]]", "[[Decisions/robot_metrics/0003-plain-stats-live-and-whole-run|robot_metrics 0003]]"]
 tags: [decision]
 ---
 
