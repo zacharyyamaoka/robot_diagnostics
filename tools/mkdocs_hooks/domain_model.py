@@ -134,43 +134,9 @@ def _pseudocode(objects: list) -> str:
     return "\n".join(lines).rstrip()
 
 
-def _split_top(text: str, separator: str) -> list[str]:
-    """``text`` split at ``separator`` outside any brackets."""
-    parts, depth, start = [], 0, 0
-    for index, char in enumerate(text):
-        if char == "[":
-            depth += 1
-        elif char == "]":
-            depth -= 1
-        elif char == separator and depth == 0:
-            parts.append(text[start:index])
-            start = index + 1
-    parts.append(text[start:])
-    return [part.strip() for part in parts if part.strip()]
-
-
-def _outer(text: str) -> str:
-    """The name before any brackets: ``tuple[str, Any]`` -> ``tuple``; ``robot_msgs.Header`` -> ``Header``."""
-    return re.sub(r"[^\w]", "", text.split("[", 1)[0].split(".")[-1])
-
-
 def _mermaid_type(text: str) -> str:
-    """A Python annotation as a type Mermaid's class diagram can parse: one level of generic at most, no commas.
-
-    ``Iterator[tuple[str, Any]]`` -> ``Iterator~tuple~``; ``list[Result]`` -> ``list~Result~``; ``dict[str, Any]`` ->
-    ``dict``; ``X | None`` -> ``X or None``. WHY (Zach, 2026-12-11: the "As blocks" diagram showed raw text): Mermaid
-    rejects nested generics (``Iterator~tuple~str, Any~~``) and commas inside ``~``, and one bad member fails the whole
-    diagram. The stubs above it keep the full annotation; the blocks only need the shape.
-    """
-    shown = []
-    for part in _split_top(text.replace(" | ", "|"), "|"):
-        name = _outer(part)
-        if "[" in part and part.rstrip().endswith("]"):
-            args = [arg for arg in _split_top(part[part.index("[") + 1:part.rstrip().rindex("]")], ",") if arg != "..."]
-            inner = _outer(args[0]) if len(args) == 1 else ""
-            name = f"{name}~{inner}~" if inner else name
-        shown.append(name)
-    return " or ".join(item for item in shown if item)
+    text = text.replace("[", "~").replace("]", "~").replace(" | ", " or ").replace("|", " or ")
+    return re.sub(r"[^\w~ ,.]", "", text)
 
 
 def _diagram(objects: list, module_name: str) -> str:
@@ -204,9 +170,7 @@ def _diagram(objects: list, module_name: str) -> str:
                 if re.search(rf"\b{re.escape(other)}\b", _annotation(method.returns)):
                     edges.add(f"  {cls.name} ..> {other} : {method.name}()")
         lines_for_module.append("  }")
-    # WHY in the order the modules= list names them, not sorted (Zach, 2026-12-11: show "the things that calculate it"
-    # before the per-type specs): the page author decides what a reader meets first.
-    for module, block in blocks.items():
+    for module, block in sorted(blocks.items()):
         if grouped:
             lines.append(f"  namespace {re.sub(r'\W', '_', module) or 'package'} {{")
             lines += ["  " + line for line in block]
@@ -215,9 +179,7 @@ def _diagram(objects: list, module_name: str) -> str:
             lines += block
     functions = [obj for obj in objects if obj.kind.value == "function"]
     if functions:
-        box = re.sub(r"\W", "_", module_name) or "package"
-        if box in names or box in {re.sub(r"\W", "_", module) for module in modules}:  # see render_modules: no name clash
-            box += "_functions"
+        box = re.sub(r"\W", "_", module_name)
         lines.append(f"  class {box} {{")
         lines.append("    <<functions>>")
         lines += [f"    +{fn.name}() {_mermaid_type(_annotation(fn.returns))}".rstrip() for fn in functions]
@@ -242,33 +204,23 @@ def render_modules(root: Path, dotted: list[str]) -> str:
                 module = module.members[part]
         except Exception as error:  # say so on the page rather than fail the build
             return f"_Could not read `{name}`: {error}_"
-        # WHY source order, not __all__ order: a module is written to be read top down (Judged before the kinds that return it)
-        own = sorted((obj for obj in _public(module, own_only=True) if obj.path not in seen),
-                     key=lambda obj: getattr(obj, "lineno", 0) or 0)
+        own = [obj for obj in _public(module, own_only=True) if obj.path not in seen]
         seen.update(obj.path for obj in own)
         classes += [obj for obj in own if obj.kind.value == "class"]
         groups.append((module.name, [obj for obj in own if obj.kind.value == "function"]))
     if not classes and not any(functions for _, functions in groups):
         return "_No public Python types or functions found in " + ", ".join(f"`{n}`" for n in dotted) + "._"
-    # WHY one block per module, types then functions, in the modules= order (Zach, 2026-12-11: "I don't like how you
-    # introduce kind of the computer diagnostics and all this stuff before you kind of show us first ... the things that
-    # calculate it"): all types first put the last module's types (the specs) above the first module's functions.
-    pseudocode = []
-    for module_name, functions in groups:
-        own = [cls for cls in classes if getattr(cls.parent, "name", "") == module_name]
-        block = ([_pseudocode(own)] if own else []) + ["\n".join(line for fn in functions for line in _def(fn))] * bool(functions)
-        if block:
-            pseudocode.append(f"# {module_name}\n" + "\n\n".join(block))
+    pseudocode = [_pseudocode(classes)] if classes else []
+    for module_name, functions in groups:   # one block of functions per module, named as you'd call them
+        if functions:
+            pseudocode.append(f"# {module_name}\n" + "\n".join(line for fn in functions for line in _def(fn)))
     diagram = [_diagram(classes, "")]
     names = {cls.name for cls in classes}
     edges = set()
     for module_name, functions in groups:
         if not functions:
             continue
-        # WHY a suffix (2026-12-11, verified with mermaid 11.17 in Chrome): a class named like a namespace (the module
-        # `tasks` holds types, so it is a namespace, and its functions' box was also `tasks`) parses but fails to render
-        # ("Cannot read properties of undefined (reading 'attr')"), and the page shows the diagram as raw text.
-        box = re.sub(r"\W", "_", module_name) + "_functions"
+        box = re.sub(r"\W", "_", module_name)
         diagram.append(f"  class {box} {{\n    <<module>>")
         diagram += [f"    +{fn.name}() {_mermaid_type(_annotation(fn.returns))}".rstrip() for fn in functions]
         diagram.append("  }")

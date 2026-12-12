@@ -45,6 +45,7 @@ nav:
 hooks:
   - tools/mkdocs_hooks/decisions.py
   - tools/mkdocs_hooks/domain_model.py
+  - tools/mkdocs_hooks/domain_model_overrides.py   # Zach's 2026-12-11 diagram fixes laid over the template's hook (see its WHY)
   - tools/mkdocs_hooks/gallery_cards.py
   - tools/mkdocs_hooks/spec_tables.py   # reference/specs.md: each standard spec's tasks, read from the code at build time
   - tools/mkdocs_hooks/hero.py
