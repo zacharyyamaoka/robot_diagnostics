@@ -2,8 +2,8 @@
 
 `diagnose(config, data) -> Result` over recorded runs: the registry, the stock checks, the catalog of part types and their
 default limits, records and roll-ups. Their arithmetic needs the `analysis` extra
-(`pip install "robot-diagnostics[analysis]"`). The promises they keep are the README's
-[API](https://github.com/zacharyyamaoka/robot_diagnostics#api).
+(`pip install "robot-diagnostics[analysis]"`). The promises they keep are on the
+[API](api.md) page.
 
 ::: robot_diagnostics.registry
     options:

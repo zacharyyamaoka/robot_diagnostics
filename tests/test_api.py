@@ -1,6 +1,7 @@
-"""The API gate: one test per promise in README `## API`, named after the promise, each calling the package the way a
-user does (public imports only). No network, no device, no rig data: every input is built here from numbers whose answer
-is known. The promise -> test table is docs/explanation/release-gate.md.
+"""The API gate: one test per promise on docs/reference/api.md (the README's old `## API`, moved 2026-12-11), named
+after the promise, each calling the package the way a user does (public imports only). No network, no device, no rig
+data: every input is built here from numbers whose answer is known. The promise -> test table is
+docs/explanation/release-gate.md.
 
 WHY its own file beside the rest of the suite: those hold each check's arithmetic against its oracle;
 this one holds the surface a caller builds on, so a renamed function or a changed verdict rule goes red by name.
@@ -141,7 +142,7 @@ def test_a_result_that_is_not_a_pass_must_carry_a_code():
 def test_evaluate_runs_a_check_and_stamps_its_name_and_subject():
     out = evaluate("stock.box", BoxConfig(max=Limits.at_most(70.0, warn=60.0)), [warming_run()], subject="arm/joint3",
                    stamp=1234.5)
-    # the README's first example, number for number
+    # the API page's first example, number for number
     assert (out.verdict, out.code, round(out.value, 2), out.unit) == (WARN, "MaxAboveWarnLimit", 64.99, "Cel")
     assert (out.diagnostic, out.subject, out.stamp) == ("stock.box", "arm/joint3", 1234.5)
     assert out.config["max"]["error_high"] == 70.0  # the config that produced it rides along as plain data

@@ -6,7 +6,7 @@ repo_url: https://github.com/zacharyyamaoka/robot_diagnostics
 edit_uri: edit/main/docs/
 theme:
   name: material
-  features: [navigation.tabs, navigation.sections, navigation.top, navigation.indexes, content.code.copy, search.suggest]
+  features: [navigation.tabs, navigation.sections, navigation.top, navigation.indexes, content.code.copy, content.tabs.link, search.suggest]
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
@@ -27,15 +27,19 @@ nav:
       - "One way to wire it: a like_keras component": how-to/like-keras-component.md
   - Reference:
       - reference/index.md
+      - API: reference/api.md
       - Standard specs: reference/specs.md
       - Offline checks: reference/offline.md
   - Explanation:
       - explanation/index.md
+      - Scope: explanation/scope.md
       - System: explanation/system.md
       - Aggregate fast, compute on publish: explanation/aggregate-then-compute.md
       - Domain model: explanation/domain-model.md
       - Contract: explanation/contract.md
       - Release gate: explanation/release-gate.md
+      - Dependencies: explanation/dependencies.md
+      - Provenance: explanation/provenance.md
       - Decisions: peps/index.md
       - Built on · Used by: explanation/graph.md
 hooks:
@@ -43,6 +47,7 @@ hooks:
   - tools/mkdocs_hooks/domain_model.py
   - tools/mkdocs_hooks/gallery_cards.py
   - tools/mkdocs_hooks/spec_tables.py   # reference/specs.md: each standard spec's tasks, read from the code at build time
+  - tools/mkdocs_hooks/hero.py
 extra_css:
   - stylesheets/extra.css
 extra_javascript:
@@ -59,6 +64,10 @@ markdown_extensions:
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tilde          # ~~strike~~ for superseded decisions
+  # WHY (Zach, 2026-12-10): a block rendered from code sits in Table | Source tabs, Source pulling the real lines
+  # with pymdownx.snippets; content.tabs.link flips every block on every page at once. See AGENTS.md.
+  - pymdownx.tabbed:
+      alternate_style: true
   - pymdownx.snippets:
       base_path: ["."]
       check_paths: true

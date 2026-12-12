@@ -2,7 +2,7 @@
 
 What goes in, what comes out, and what it refuses. Anything a caller may rely on is written here; anything not written here
 may change. The live half is new in 0.2.0 ([PEP 0002](../peps/0002-live-diagnostics-inside-the-component.md)); the offline
-half's promises are the README's [API](https://github.com/zacharyyamaoka/robot_diagnostics#api), each held by a test in
+half's promises are the [API](../reference/api.md) page, each held by a test in
 `tests/test_api.py` ([release gate](release-gate.md)).
 
 ## Live: in
@@ -51,7 +51,7 @@ half's promises are the README's [API](https://github.com/zacharyyamaoka/robot_d
 
 ## Offline
 
-`diagnose(config, data) -> Result` over recorded runs, the registry, the catalog, records and roll-ups: see the README's
-[API](https://github.com/zacharyyamaoka/robot_diagnostics#api). The arithmetic needs the `analysis` extra (numpy, Pillow,
+`diagnose(config, data) -> Result` over recorded runs, the registry, the catalog, records and roll-ups: see the
+[API](../reference/api.md) page. The arithmetic needs the `analysis` extra (numpy, Pillow,
 robot-metrics, sim2real); without it every module still imports and every check registers, and running one raises
 `ModuleNotFoundError` naming the missing package.

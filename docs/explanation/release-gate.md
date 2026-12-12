@@ -2,7 +2,7 @@
 
 robot_diagnostics v0.1 is released when two things hold, from a clean environment (`VIRTUAL_ENV` cleared, no device opened):
 
-1. every promise in the README's [API](https://github.com/zacharyyamaoka/robot_diagnostics#api) passes its own test in `tests/test_api.py`;
+1. every promise on the [API](../reference/api.md) page passes its own test in `tests/test_api.py`;
 2. the full suite is green, twice in a row.
 
 Rerun the gate from a fresh shell:
@@ -28,7 +28,7 @@ checkouts, `[tool.uv.sources]` in `pyproject.toml`).
 | `Limits`, `judge`: pass / warn / fail / not_run, a bound is inside | `test_judge_gives_pass_warn_fail_or_not_run_against_limits` |
 | `worst`: fail over not_run over warn over pass | `test_worst_ranks_fail_over_not_run_over_warn_over_pass` |
 | `Result`: not a pass means it carries a code; no NaN headline | `test_a_result_that_is_not_a_pass_must_carry_a_code` |
-| `evaluate` runs a check, stamps name and subject (the README example) | `test_evaluate_runs_a_check_and_stamps_its_name_and_subject` |
+| `evaluate` runs a check, stamps name and subject (the API page example) | `test_evaluate_runs_a_check_and_stamps_its_name_and_subject` |
 | `evaluate(..., None)` is not_run `NoData` for every check | `test_evaluate_with_no_data_is_not_run_never_a_pass` |
 | wrong config type `TypeError`, unknown name `KeyError` | `test_evaluate_refuses_another_checks_config` |
 | `names`, `get`: 35 `stock.*` + 5 `jtc.*`, each config has defaults | `test_the_35_stock_and_5_jtc_checks_are_registered_by_name` |
@@ -110,3 +110,29 @@ Recorded for the Milestone 2 bring-up tree (CheckComms, CheckConfig); nothing he
 
 Missing: a check named for identity or firmware. The comparison exists (`stock.agreement`); the reads (uuid, firmware
 version, config dump) and the config of record belong to the driver and the deployment.
+
+## Tests
+
+Moved here from the README (Zach, 2026-12-11: README is a card).
+
+```bash
+env -u VIRTUAL_ENV uv run --directory /home/bam/robot_diagnostics --group dev --extra test --extra analysis python -m pytest -q
+```
+
+The examples (the docs gallery) and the docs site, built strictly:
+
+```bash
+env -u VIRTUAL_ENV uv run --directory /home/bam/robot_diagnostics --group dev --group docs mkdocs build --strict
+```
+
+Tests that need the rack's recorded runs, OpenCV or SciPy skip, naming what is missing.
+
+## In short
+
+v0.1 is released when every promise in [API](../reference/api.md) passes its test and the full suite is green twice from a clean environment.
+The promise by promise table, the evidence that the gate can fail and what it does not cover:
+this page. Rerun the gate:
+
+```bash
+env -u VIRTUAL_ENV uv run --directory /home/bam/robot_diagnostics --extra test --extra analysis python -m pytest -q tests/test_api.py
+```
