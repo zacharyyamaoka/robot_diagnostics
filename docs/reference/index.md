@@ -1,19 +1,26 @@
 # Reference
 
-Generated from the code on every build: the docstrings (mkdocstrings) and, for the live specs, their tasks and default
-thresholds ([standard specs](specs.md)). The offline checks are on [their own page](offline.md).
+Generated from the code on every build: the docstrings (mkdocstrings) and, for the live specs, their metrics and default
+gates ([standard specs](specs.md)). The offline checks are on [their own page](offline.md). The stats themselves (the math)
+are robot_metrics' `robot_metrics.stats`.
 
-## Live diagnostics
+## Live diagnostics: the engine
 
 ::: robot_diagnostics.live.engine
     options:
-      members: [initial_state, observe, results, diagnose, replay, metrics, health_of, to_diagnostic_record]
+      members: [initial_state, update, update_metric, compute, judge, diagnose, merge_states, replay, LiveDiagnostics, metrics, health_of, to_diagnostic_record]
 
-## Task kinds
+## Metrics
 
-::: robot_diagnostics.live.tasks
+::: robot_diagnostics.live.kinds
     options:
-      members: [Value, BoxChart, Counter, Percent, Rate, Staleness, Heartbeat, Flags, Judged, TaskKind, compile_source]
+      members: [Bound, Value, BoxChart, Counter, Percent, Rate, Staleness, Heartbeat, Flags, Trend, Check, Window, TaskKind, compile_source]
+
+## Gates
+
+::: robot_diagnostics.live.gates
+    options:
+      members: [Gate, Gates, Levels, Judged, at_most, at_least, band, levels, only, proposed, agent, contract, shown]
 
 ## Specs
 
@@ -25,4 +32,4 @@ thresholds ([standard specs](specs.md)). The offline checks are on [their own pa
 
 ::: robot_diagnostics.core
     options:
-      members: [Limits, judge, worst, Result]
+      members: [Thresholds, judge, worst, Result]

@@ -1,8 +1,8 @@
 """
-11 · Diagnostics inside a like_keras component, on a 1 Hz dx tick
+15 · Diagnostics inside a like_keras component, on a 1 Hz dx tick
 =================================================================
 
-The standard wiring (PEP 0002): the part's component keeps ``dx_state`` in its ``State``, calls ``observe`` on every read,
+The standard wiring (PEP 0002): the part's component keeps ``dx_state`` in its ``State``, calls ``update`` on every read,
 and once a second (``dx_hz``) calls ``diagnose`` and publishes the rollup on its ``diagnostics`` port, which is the
 part's health (like_keras A75: a component has no health port but its own). like_keras is not a dependency of robot_diagnostics: the component is yours (here, 30
 lines), the library is three pure functions.
@@ -33,11 +33,11 @@ from robot_msgs.std import DiagnosticRecord  # noqa: E402
 
 from driver_moteus.part import MoteusServoPart  # noqa: E402
 
-from robot_diagnostics import ServoDiagnostics, diagnose, initial_state, observe  # noqa: E402
+from robot_diagnostics import ServoDiagnostics, diagnose, initial_state, update  # noqa: E402
 
 
 class ServoPart(lk.Component):
-    """One servo on ports, its driver inside, its diagnostics inside: observe every read, diagnose on the dx tick."""
+    """One servo on ports, its driver inside, its diagnostics inside: update every read, diagnose on the dx tick."""
 
     @dataclasses.dataclass(frozen=True)
     class Config:
@@ -61,7 +61,7 @@ class ServoPart(lk.Component):
         if set_state is not None:
             self.driver.command(set_state)
         reading, now, spec = self.driver.read(), self.now(), self.config.dx
-        self.state.dx_state = observe(spec, self.state.dx_state or initial_state(spec), reading, now)  # every read
+        self.state.dx_state = update(spec, self.state.dx_state or initial_state(spec), reading, now)  # every read
         if self.state.dx_tick_at is not None and now - self.state.dx_tick_at < 1.0 / self.config.dx_hz:
             return reading, None  # no dx tick this step: nothing computed, nothing sent
         self.state.dx_tick_at = now
@@ -148,6 +148,6 @@ for t, record in published:
     axes.axvline(t, color=colors[record.level], lw=4, alpha=0.6)
     axes.text(t + 0.08, 41, record.level, rotation=90, fontsize=11, color=colors[record.level])
 axes.axhspan(60, 70, color=colors["warn"], alpha=0.12)
-axes.set(xlabel="time (s)", ylabel="temperature (Cel)", title="observe at 50 Hz, diagnose at 1 Hz (the dx tick)")
+axes.set(xlabel="time (s)", ylabel="temperature (Cel)", title="update at 50 Hz, diagnose at 1 Hz (the dx tick)")
 axes.legend(loc="upper left", fontsize=11)
 plt.show()

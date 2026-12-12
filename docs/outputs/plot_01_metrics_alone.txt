@@ -1,0 +1,7 @@
+t =    0 s  rate: NoIntervals (warming up: True)
+t =    5 s  max 42.44  p95 41.84  mean 40.03 Cel  |  50.0 Hz, longest gap   20 ms
+t =   15 s  max 48.24  p95 47.70  mean 45.46 Cel  |  50.0 Hz, longest gap   20 ms
+t =   25 s  max 52.49  p95 51.87  mean 50.25 Cel  |  50.0 Hz, longest gap   20 ms
+t =   35 s  max 55.22  p95 54.65  mean 53.47 Cel  |  47.8 Hz, longest gap  420 ms
+t =   45 s  max 57.16  p95 56.52  mean 55.64 Cel  |  50.0 Hz, longest gap   20 ms
+t =   55 s  max 58.12  p95 57.70  mean 57.07 Cel  |  50.0 Hz, longest gap   20 ms

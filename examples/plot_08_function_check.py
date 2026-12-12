@@ -1,5 +1,5 @@
 """
-04 · Any function as a check
+08 · Any function as a check
 ============================
 
 Custom logic needs no new task kind: ``Check(fn=...)`` wraps a plain module-level function. When the task is judged,
@@ -8,8 +8,8 @@ against ``limits``, so thresholds stay data), ``(level, message)`` / ``(level, c
 None (could not tell: never ok). A function that raises is reported, not propagated. This is ROS diagnostic_updater's
 ``FunctionDiagnosticTask``, as frozen data.
 
-Two checks on one servo: how much its position jitters while it should hold still (fed by ``observe`` from
-``position``), and a queue depth that a producer elsewhere ``record``\\ s, classified by its own rule.
+Two checks on one servo: how much its position jitters while it should hold still (fed by ``update`` from
+``position``), and a queue depth that a producer elsewhere ``update_metric``\\ s, classified by its own rule.
 """
 
 import dataclasses
@@ -20,7 +20,7 @@ from robot_msgs.control import ServoState
 from robot_msgs.std import Header
 
 from robot_diagnostics import Limits
-from robot_diagnostics.live import Check, ServoDiagnostics, Window, diagnose, initial_state, observe, record
+from robot_diagnostics.live import Check, ServoDiagnostics, Window, diagnose, initial_state, update, update_metric
 
 DEG = np.pi / 180
 
@@ -59,10 +59,10 @@ for i in range(int(30 * 50)):
     position = float(rng.normal(0.0, noise))
     reading = ServoState(name=("j1",), position=np.array([position]), temperature=np.array([40.0]),
                          voltage=np.array([24.0]), fault=np.array([0]), header=Header(stamp=now))
-    dx_state = observe(spec, dx_state, reading, now)
+    dx_state = update(spec, dx_state, reading, now)
     depth = int(20 + max(0.0, now - 18.0) * 12) if now < 27 else 10  # a consumer stalls at 18 s, recovers at 27 s
     if i % 5 == 0:  # the producer, at 10 Hz, somewhere else
-        dx_state = record(spec, dx_state, "queue", depth, now)
+        dx_state = update_metric(spec, dx_state, "queue", depth, now)
     positions.append((now, position / DEG))
     depths.append((now, depth))
     if now >= next_tick - 1e-9:

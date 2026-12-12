@@ -1,9 +1,9 @@
 """
-01 · Servo diagnostics in 5 minutes
+05 · Servo diagnostics in 5 minutes
 ===================================
 
 A servo heats up from 45 to 75 Cel over 30 s while it is read at 50 Hz. Every read is folded into ``dx_state``
-(``observe``: cheap, no statistics); once a second the diagnostics are computed (``diagnose``) and the part's verdict
+(``update``: cheap, no statistics); once a second the diagnostics are computed (``diagnose``) and the part's verdict
 is read off the rollup. The temperature task judges the last 10 s: it warns once their mean passes 55 Cel or their max
 60 Cel, and fails at a mean of 65 or a max of 70 (the catalog's board-temperature limits, Zach's own numbers). The first
 tick warns: one reading is not yet a read rate, and a check that could not run is never ok.
@@ -14,7 +14,7 @@ import numpy as np
 from robot_msgs.control import ServoState
 from robot_msgs.std import Header
 
-from robot_diagnostics import ServoDiagnostics, diagnose, initial_state, observe
+from robot_diagnostics import ServoDiagnostics, diagnose, initial_state, update
 
 READ_HZ, SECONDS = 50.0, 30.0
 
@@ -32,7 +32,7 @@ ticks = []  # (time, rollup record) once a second
 last_tick = None
 for i in range(int(SECONDS * READ_HZ) + 1):
     now = i / READ_HZ
-    dx_state = observe(spec, dx_state, servo_reading(now), now)  # every read
+    dx_state = update(spec, dx_state, servo_reading(now), now)  # every read
     if last_tick is None or now - last_tick >= 1.0:  # the 1 Hz dx tick
         records = diagnose(spec, dx_state, now, path="bench.j1")
         ticks.append((now, records[0]))

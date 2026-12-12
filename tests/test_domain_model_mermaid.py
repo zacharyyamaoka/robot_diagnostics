@@ -87,12 +87,14 @@ def test_every_generated_diagram_line_is_mermaid_the_class_diagram_parses(module
 
 
 def test_the_live_domain_model_reads_calculators_first_specs_last():
-    markdown = hook.render(ROOT, ["robot_diagnostics.live.tasks", "robot_diagnostics.live.engine",
+    # PEP 0004: the calculators are now the metrics (live.kinds) and the gates (live.gates); live.tasks is a re-export shim and
+    # observe an alias of update, so the order is pinned on the new modules: metrics, gates, engine, then specs last.
+    markdown = hook.render(ROOT, ["robot_diagnostics.live.kinds", "robot_diagnostics.live.gates", "robot_diagnostics.live.engine",
                                   "robot_diagnostics.live.specs"])
     stubs = markdown.split("```python\n", 1)[1].split("\n```", 1)[0]
-    order = [stubs.index(text) for text in ("# tasks", "class Judged", "class Value", "class Check", "# engine",
-                                             "def observe", "def diagnose", "# specs", "class Diagnostics",
+    order = [stubs.index(text) for text in ("# kinds", "class Value", "class Check", "# gates", "class Gate", "# engine",
+                                             "def update", "def diagnose", "# specs", "class Diagnostics",
                                              "class ServoDiagnostics", "class ComputerDiagnostics")]
     assert order == sorted(order)
     diagram = mermaid_blocks(markdown)[0]
-    assert diagram.index("namespace tasks") < diagram.index("namespace specs")
+    assert diagram.index("namespace kinds") < diagram.index("namespace gates") < diagram.index("namespace specs")

@@ -1,12 +1,12 @@
 """
-09 · Replay a recording offline: the same verdicts as live
+13 · Replay a recording offline: the same verdicts as live
 ==========================================================
 
-What a part said live can be re-derived from its recorded reads: ``replay`` runs the same ``observe`` on every reading and
+What a part said live can be re-derived from its recorded reads: ``replay`` runs the same ``update`` on every reading and
 the same ``diagnose`` on the same 1 Hz tick, so an offline run of the same spec gives the verdicts the component published,
 word for word. Change the spec (a threshold, a new task) and the replay says what the part *would* have said.
 
-The run: the component of example 11 on driver_moteus' twin, its board warming 3 Cel/s, recorded by like_keras' data
+The run: the component of example 15 on driver_moteus' twin, its board warming 3 Cel/s, recorded by like_keras' data
 recorder (an in-memory backend here; MCAP on a robot). Then the recorded ``current_state`` reads are replayed twice: with
 the same spec, and with a spec rated 10 Cel hotter.
 """
@@ -31,12 +31,12 @@ from robot_msgs.std import DiagnosticRecord  # noqa: E402
 
 from driver_moteus.part import MoteusServoPart  # noqa: E402
 
-from robot_diagnostics import Limits, ServoDiagnostics, diagnose, initial_state, observe, replay  # noqa: E402
+from robot_diagnostics import Limits, ServoDiagnostics, diagnose, initial_state, update, replay  # noqa: E402
 from robot_diagnostics.live import to_diagnostic_record  # noqa: E402
 
 
 class ServoPart(lk.Component):
-    """One servo on ports, its driver inside, its diagnostics inside: observe every read, diagnose on the dx tick."""
+    """One servo on ports, its driver inside, its diagnostics inside: update every read, diagnose on the dx tick."""
 
     @dataclasses.dataclass(frozen=True)
     class Config:
@@ -60,7 +60,7 @@ class ServoPart(lk.Component):
         if set_state is not None:
             self.driver.command(set_state)
         reading, now, spec = self.driver.read(), self.now(), self.config.dx
-        self.state.dx_state = observe(spec, self.state.dx_state or initial_state(spec), reading, now)  # every read
+        self.state.dx_state = update(spec, self.state.dx_state or initial_state(spec), reading, now)  # every read
         if self.state.dx_tick_at is not None and now - self.state.dx_tick_at < 1.0 / self.config.dx_hz:
             return reading, None  # no dx tick this step: nothing computed, nothing sent
         self.state.dx_tick_at = now

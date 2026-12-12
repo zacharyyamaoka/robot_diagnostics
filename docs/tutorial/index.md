@@ -1,16 +1,19 @@
-# Tutorial: log, then compute on a tick
+# Tutorial: metrics, then gates
 
-Live diagnostics are two calls in any Python loop:
+Live diagnostics are metrics you **update** whenever you have data, **compute** when you want the numbers, and **gates** that
+judge those numbers as ok, warn or error (PEP 0004; Zach, 2026-12-11: "we like add the data whenveer we want. and then we can
+compute/calculate the metrics whenever we want. and then we can like apply the gates whenever we want as well"):
 
-1. **Log** as things happen: `observe(spec, dx_state, reading, now)` folds a whole reading into every task, and
-   `record(spec, dx_state, task, value, now)` logs one value into one task from anywhere else. Both are cheap (a few running
-   sums per task, no statistics) and return a new plain-data `dx_state`.
-2. **Compute** on a tick: `diagnose(spec, dx_state, now, path=)` merges the sums, judges the thresholds and returns robot_msgs
-   `DiagnosticRecord`s, the part's rollup first. Call it when you publish (1 Hz, or one rate per tick group).
+1. **Update** as things happen: `update(spec, dx_state, reading, now)` folds a whole reading into every metric, and
+   `update_metric(spec, dx_state, name, value, now)` adds one value to one metric from anywhere else (a callback, a thread, an
+   asyncio task). Both are cheap (a few running sums per metric, no statistics) and return a new plain-data `dx_state`.
+2. **Compute** when you publish: `compute(spec, dx_state, now)` gives every metric's numbers (max, p95, rate ...).
+3. **Judge**: the spec's gates read those numbers; `diagnose(spec, dx_state, now, path=)` returns robot_msgs
+   `DiagnosticRecord`s, the part's rollup first. A metric with no gate is still tracked and shown.
 
 Nothing here needs a component, a node or a thread. Each step below is one example in the [gallery](../gallery/index.md); the
 outputs are what that code printed, captured by `tools/capture_example_outputs.py`. Wiring it into a like_keras component comes
-last, as one way to run the same two calls.
+last, as one way to run the same calls.
 
 ## 1. Install
 
@@ -18,98 +21,159 @@ last, as one way to run the same two calls.
 pip install "robot-diagnostics @ git+https://github.com/zacharyyamaoka/robot_diagnostics"
 ```
 
-It brings robot_msgs (the readings and the records) and nothing else.
+It brings robot_msgs (the readings and the records) and robot_metrics (the stats).
 
-## 2. A spec is pure data
+## 2. Metrics alone
+
+The metrics are robot_metrics' plain stats (`robot_metrics.stats`): `Value`, `BoxChart`, `Counter`, `Percent`, `Rate`,
+`Staleness`, `Heartbeat`, `Flags`, `Trend`. Each is a frozen config with pure `update` / `compute` / `merge`; a `Tracker`
+holds the state for you. No thresholds anywhere.
+
+```python
+--8<-- "examples/plot_01_metrics_alone.py:14:37"
+```
+
+```text
+--8<-- "docs/outputs/plot_01_metrics_alone.txt"
+```
+
+![the numbers over time, no verdicts](../gallery/images/mkd_glr_plot_01_metrics_alone_001.png)
+
+## 3. Gates judge the metrics
+
+A spec bundles the metrics (its fields, each bound to the `source` it reads) and one `gates` block keyed
+`"<metric>.<reading>"`. Stock judges take `Thresholds` (`at_most`, `at_least`, `band`); `levels` / `only` judge a code;
+your own function can judge anything. `spec.with_gates({...})` is how a part changes them.
+
+```python
+--8<-- "examples/plot_02_metrics_and_gates.py:14:63"
+```
+
+```text
+--8<-- "docs/outputs/plot_02_metrics_and_gates.txt"
+```
+
+![gates judging the computed readings](../gallery/images/mkd_glr_plot_02_metrics_and_gates_001.png)
+
+## 4. A standard spec is pure data
 
 ```python
 from robot_diagnostics import ServoDiagnostics
 
 spec = ServoDiagnostics()
-print([name for name, _ in spec.tasks()])
-print(spec.temperature.max, spec.temperature.limits_from)
+print([name for name, _ in spec.metrics()])
+print(spec.gates.keys())
 ```
 
 ```text
 ['heartbeat', 'stamp', 'rate', 'temperature', 'voltage', 'fault']
-Limits(warn_low=None, warn_high=60.0, error_low=None, error_high=70.0) his code
+['heartbeat', 'stamp', 'rate', 'rate.max_gap', 'temperature.max', 'temperature.mean', 'fault', 'saturation', 'overspeed']
 ```
 
-Each field is a named task: what it reads (`temperature`, `header.stamp`, `fault`), its thresholds and where they came from.
-The [standard specs](../reference/specs.md) page lists every one.
+Each field is a metric: what it reads (`temperature`, `header.stamp`, `fault`) and its window. The gates say what is ok and
+who set each number. The [standard specs](../reference/specs.md) page lists every one.
 
-## 3. Log every read, compute once a second
+## 5. Update every read, compute once a second
 
 ```python
---8<-- "examples/plot_01_servo_in_5_minutes.py:12:42"
+--8<-- "examples/plot_05_servo_in_5_minutes.py:12:42"
 ```
 
 What it printed: the last tick in full, then the rollup every 5 s as the servo warms from 45 to 75 Cel.
 
 ```text
---8<-- "docs/outputs/plot_01_servo_in_5_minutes.txt"
+--8<-- "docs/outputs/plot_05_servo_in_5_minutes.txt"
 ```
 
 - The first tick is **ok**: one reading is not yet a read rate, so the `rate` record is `unknown` (`Rate.NoIntervals`, never
   ok) and the rollup lists it under "not judged: rate (warming up)" instead of warning.
-- The temperature task judges the last 10 s: the window's **mean** passes 55 Cel (warn) before its **max** passes 60.
-- The rollup's code is its worst task's, so a health dashboard shows `Temperature.MaxAboveErrorLimit`, not "1 member failing".
+- The temperature gates judge the last 10 s: the window's **mean** passes 55 Cel (warn) before its **max** passes 60.
+- The rollup's code is its worst metric's, so a health dashboard shows `Temperature.MaxAboveErrorLimit`, not "1 member failing".
 
-![the temperature with one verdict per tick](../gallery/images/mkd_glr_plot_01_servo_in_5_minutes_001.png)
+![the temperature with one verdict per tick](../gallery/images/mkd_glr_plot_05_servo_in_5_minutes_001.png)
 
-## 4. Log from anywhere: `record`
+## 6. Update from anywhere
 
 Not everything worth watching arrives as a reading: a planner callback, a publisher, a loop that never calls `read`. Give the
-task `source=recorded` and log into it by name; `observe` leaves it alone, and the same `diagnose` judges it beside the
-reading's tasks. It is ROS diagnostic_updater's `FrequencyStatus.tick()`, as a pure function.
+metric `source=recorded` and add values to it by name with `update_metric`; `update` leaves it alone, and the same `diagnose`
+judges it beside the reading's metrics. It is ROS diagnostic_updater's `FrequencyStatus.tick()`, as a pure function.
 
 ```python
---8<-- "examples/plot_02_record_from_anywhere.py:25:56"
+--8<-- "examples/plot_06_record_from_anywhere.py:25:56"
 ```
 
 ```text
---8<-- "docs/outputs/plot_02_record_from_anywhere.txt"
+--8<-- "docs/outputs/plot_06_record_from_anywhere.txt"
 ```
 
-![a planner callback's time and rate, judged with the servo](../gallery/images/mkd_glr_plot_02_record_from_anywhere_001.png)
+![a planner callback's time and rate, judged with the servo](../gallery/images/mkd_glr_plot_06_record_from_anywhere_001.png)
 
-## 5. Several ticks
-
-Each task names its tick group (`tick="fast"`, default `"dx"`). `diagnose(..., tick="fast")` judges that group alone and rolls
-up over it; leaving `tick` out judges every task. `replay` runs one rate per group over a recording.
+From several threads or asyncio tasks, give each producer its own state (`LiveDiagnostics(spec)` or a plain `dx_state`) and
+merge them when you publish: every metric's state has a `merge`, so there is no lock on the hot path.
 
 ```python
---8<-- "examples/plot_03_several_ticks.py:25:44"
+--8<-- "examples/plot_03_async_producers.py:13:76"
 ```
 
 ```text
---8<-- "docs/outputs/plot_03_several_ticks.txt"
+--8<-- "docs/outputs/plot_03_async_producers.txt"
 ```
 
-![a fast and a slow tick over one spec](../gallery/images/mkd_glr_plot_03_several_ticks_001.png)
+![each producer fills its own state; merged at compute](../gallery/images/mkd_glr_plot_03_async_producers_001.png)
 
-## 6. Any function as a check
+## 7. Several ticks
+
+Each metric names its tick group (`tick="fast"`, default `"dx"`). `diagnose(..., tick="fast")` judges that group alone and rolls
+up over it; leaving `tick` out judges every metric. `replay` runs one rate per group over a recording.
+
+```python
+--8<-- "examples/plot_07_several_ticks.py:25:44"
+```
+
+```text
+--8<-- "docs/outputs/plot_07_several_ticks.txt"
+```
+
+![a fast and a slow tick over one spec](../gallery/images/mkd_glr_plot_07_several_ticks_001.png)
+
+## 8. Any function as a check
 
 `Check(fn=...)` wraps a module-level function of the window's samples. Return a number (judged against `limits`), a
 `(level, message)` or `(level, code, message)`, a bool, a `Judged`, or None for "could not tell". A function that raises is
 reported as not run, never a crash.
 
 ```python
---8<-- "examples/plot_04_function_check.py:28:48"
+--8<-- "examples/plot_08_function_check.py:28:48"
 ```
 
 ```text
---8<-- "docs/outputs/plot_04_function_check.txt"
+--8<-- "docs/outputs/plot_08_function_check.txt"
 ```
 
-![two function checks on one servo](../gallery/images/mkd_glr_plot_04_function_check_001.png)
+![two function checks on one servo](../gallery/images/mkd_glr_plot_08_function_check_001.png)
 
-## 7. Where next
+## 9. Metrics and gates in a test
 
-- [Change thresholds](../how-to/change-thresholds.md): `dataclasses.replace(spec.temperature, max=Limits.at_most(90.0))`.
+The same metrics and gates make a test of a simulated run read like the part's health: fold the run into the metrics with
+`window_s=None` (the whole run; percentiles exact), judge with the part's own gates, assert on the verdict. A failure says
+which gate and why.
+
+```python
+--8<-- "examples/plot_04_testing_a_simulated_run.py:14:60"
+```
+
+```text
+--8<-- "docs/outputs/plot_04_testing_a_simulated_run.txt"
+```
+
+![a test that asserts with the part's own gates](../gallery/images/mkd_glr_plot_04_testing_a_simulated_run_001.png)
+
+## 10. Where next
+
+- [Change thresholds](../how-to/change-thresholds.md): `spec.with_gates({"temperature.max": at_most(90.0)})`.
 - [Extend a spec for your part](../how-to/extend-a-spec.md): `class MoteusServoDiagnostics(ServoDiagnostics)`.
-- [Write your own task kind](../how-to/custom-task-kind.md), when a `Check` function is not enough (a kHz source).
+- [Your own judge, your own metric](../how-to/custom-task-kind.md), when a stock gate or stat is not enough.
 - [Replay a recording offline](../how-to/replay-offline.md): the same verdicts, from a recording.
 - Why it is built this way: [aggregate fast, compute on publish](../explanation/aggregate-then-compute.md).
 - **One way to wire it:** [a like_keras component](../how-to/like-keras-component.md) keeps `dx_state` in its State, calls
-  `observe` in its read and `diagnose` on a 1 Hz dx tick.
+  `update` in its read and `diagnose` on a 1 Hz dx tick.

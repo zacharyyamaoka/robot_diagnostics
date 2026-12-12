@@ -7,7 +7,7 @@ status: accepted
 date: 2026-12-10
 decided_by: Zach
 supersedes:
-superseded_by:
+superseded_by: "[[0004-metrics-then-gates]]"
 related: ["[[Daily Note - Dec 10 2026]]", "[[Decisions/robot_components/0002-robot-components|robot_components 0002]]"]
 tags: [decision]
 ---

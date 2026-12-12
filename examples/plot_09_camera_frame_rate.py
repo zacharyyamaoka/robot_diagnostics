@@ -1,5 +1,5 @@
 """
-05 · A camera's frame rate and a frozen stream
+09 · A camera's frame rate and a frozen stream
 ==============================================
 
 A colour camera streams at 30 fps for 10 s, then its driver keeps handing back the same frame (the stamp stops moving)
@@ -13,7 +13,7 @@ import numpy as np
 from robot_msgs.sensor import Image
 from robot_msgs.std import Header
 
-from robot_diagnostics import CameraDiagnostics, diagnose, initial_state, observe
+from robot_diagnostics import CameraDiagnostics, diagnose, initial_state, update
 from robot_diagnostics.live import results
 
 rng = np.random.default_rng(7)
@@ -39,7 +39,7 @@ spec = CameraDiagnostics()
 dx_state = initial_state(spec)
 ticks, last_tick = [], None
 for now, frame in frames():
-    dx_state = observe(spec, dx_state, frame, now)
+    dx_state = update(spec, dx_state, frame, now)
     if last_tick is None or now - last_tick >= 1.0 - 1e-9:  # the 1 Hz dx tick
         records = diagnose(spec, dx_state, now, path="cell.overhead")
         ticks.append((now, {record.path.rsplit(".", 1)[-1]: record for record in records[1:]}, results(spec, dx_state, now)))

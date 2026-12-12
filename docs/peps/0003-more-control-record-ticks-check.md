@@ -7,7 +7,7 @@ status: accepted
 date: 2026-12-11
 decided_by: Zach
 supersedes:
-superseded_by:
+superseded_by: "[[0004-metrics-then-gates]]"
 related: ["[[0002-live-diagnostics-inside-the-component]]"]
 tags: [decision]
 ---

@@ -1,0 +1,3 @@
+cool run: PASSED
+hot run: FAILED
+Temperature.MaxAboveWarnLimit: min 29.83, max 63.75, mean 53.9, std 8.998, rms 54.64, p50 57.18, p90 62.65, p95 62.96 Cel over 6000 readings in the whole run (max 63.75 Cel out of warn [none, 60], error [none, 70] Cel)

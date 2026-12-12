@@ -1,7 +1,8 @@
 """MkDocs hook: the reference of every standard live spec, read from the code at build time.
 
 `<!-- spec-tables -->` in a page becomes, for each spec in `robot_diagnostics.live.STANDARD_SPECS`, its reading type, its docstring
-and one row per task: the kind, the source it reads, its thresholds, its window and where the thresholds came from (`limits_from`).
+and one row per metric: the kind, the source it reads, its window, and its gates (the spec's gates block merged with any inline
+threshold, as the engine judges them) with who set each (PEP 0004).
 WHY generated (Zach, 2026-12-10, the package standard: "reference (generated from docstrings — write docstrings, not pages)"): a
 default threshold changed in specs.py shows here on the next build, so the page cannot drift from the numbers that run.
 """
@@ -12,7 +13,6 @@ import dataclasses
 import inspect
 
 MARKER = "<!-- spec-tables -->"
-LIMIT_FIELDS = ("limits", "max_gap", "min", "max", "mean", "std")
 
 
 def _bounds(limits) -> str:
@@ -23,40 +23,42 @@ def _bounds(limits) -> str:
     return ", ".join(low + high)
 
 
-def _thresholds(task) -> str:
-    from robot_diagnostics.core import Limits
-    from robot_diagnostics.live import Flags
+def _judge(reading, gate, metric) -> str:
+    from robot_diagnostics.core import Thresholds
+    from robot_diagnostics.live import Levels
 
-    if isinstance(task, Flags):
-        parts = [f"ok {list(task.ok)}"] if task.ok else []
-        parts += [f"warn {list(task.warn)}"] if task.warn else []
-        parts += [f"error {list(task.error)}"] if task.error else []
-        parts.append(f"other: {task.unlisted}")
-        return "; ".join(parts) + ("; a cleared code warns for the window" if task.window_s else "")
-    parts = []
-    for name in LIMIT_FIELDS:
-        value = getattr(task, name, None)
-        if isinstance(value, Limits) and not value.empty:
-            label = "" if name == "limits" else f"{name}: "
-            unit = "s" if name == "max_gap" else task.unit
-            parts.append(f"{label}{_bounds(value)}" + ("" if unit in ("1", "") else f" {unit}"))
-    for name in ("above", "below"):
-        value = getattr(task, name, None)
-        if value is not None:
-            parts.insert(0, f"hit when {'|x|' if getattr(task, 'absolute', False) else 'x'} {'>' if name == 'above' else '<'} {value:g}")
-    return "; ".join(parts) or "none (a reading)"
+    key = reading or metric.reading
+    judge = gate.judge
+    if isinstance(judge, Levels):
+        ok = list(metric.ok if judge.ok is None else judge.ok)
+        parts = [f"ok {ok}"] + ([f"warn {list(judge.warn)}"] if judge.warn else []) + ([f"error {list(judge.error)}"] if judge.error else [])
+        parts.append(f"other: {judge.unlisted}")
+        return f"`{key}`: " + "; ".join(parts) + "; a cleared code warns for the window"
+    if isinstance(judge, Thresholds):
+        unit = "s" if key in ("max_gap", "age") else metric.unit
+        return f"`{key}`: {_bounds(judge)}" + ("" if unit in ("1", "") else f" {unit}")
+    return f"`{key}`: {getattr(judge, '__qualname__', judge)}()"
 
 
 def _table(spec_class) -> str:
     from robot_diagnostics.live import source_name
+    from robot_diagnostics.live.engine import _entry
 
     spec = spec_class()
-    rows = ["| Task | Reads | Thresholds | Window | Limits from |", "|---|---|---|---|---|"]
-    for name, task in spec.tasks():
-        window = f"{task.window_s:g} s / {task.buckets}" if hasattr(task, "buckets") and type(task).__name__ not in (
-            "Value", "Staleness", "Heartbeat") else "latest"
-        rows.append(f"| `{name}`<br/>{type(task).__name__} | `{source_name(task.source)}` | {_thresholds(task)} | {window} | "
-                    f"{task.limits_from} |")
+    gates = _entry(spec).gates
+    rows = ["| Metric | Reads | Window | Gates | Set by |", "|---|---|---|---|---|"]
+    for name, metric in spec.metrics():
+        window = "latest" if type(metric).__name__ in ("Value", "Staleness", "Heartbeat") else (
+            "whole run" if metric.window_s is None else f"{metric.window_s:g} s / {metric.buckets}")
+        hits = []
+        for field in ("above", "below"):
+            value = getattr(metric, field, None)
+            if value is not None:
+                hits.append(f"hit when {'|x|' if getattr(metric, 'absolute', False) else 'x'} {'>' if field == 'above' else '<'} {value:g}")
+        judged = [_judge(reading, gate, metric) for reading, gate in gates.get(name) or []]
+        owners = sorted({gate.owner for _, gate in gates.get(name) or []})
+        rows.append(f"| `{name}`<br/>{type(metric).__name__} | `{source_name(metric.source)}` | {window} | "
+                    f"{'; '.join(hits + judged) or 'none (tracked, not rolled up)'} | {', '.join(owners) or '-'} |")
     off = [f.name for f in dataclasses.fields(spec) if getattr(spec, f.name) is None]
     if off:
         rows.append("")

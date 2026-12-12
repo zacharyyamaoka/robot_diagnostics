@@ -1,5 +1,5 @@
 """
-03 · Several dx ticks: fast checks at 10 Hz, slow ones every 5 s
+07 · Several dx ticks: fast checks at 10 Hz, slow ones every 5 s
 ================================================================
 
 One spec, two publish rates. Each task names its tick group (``tick="fast"``); ``diagnose(..., tick="fast")`` judges

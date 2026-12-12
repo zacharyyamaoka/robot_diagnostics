@@ -1,5 +1,5 @@
 """
-07 · Extend the servo spec for a moteus
+11 · Extend the servo spec for a moteus
 =======================================
 
 A part extends its type's standard spec by subclassing it: override a field's default, add fields. Here a moteus gets
@@ -24,7 +24,7 @@ from robot_msgs.control import ServoCommand  # noqa: E402
 
 from driver_moteus.part import MoteusServoPart  # noqa: E402
 
-from robot_diagnostics import Limits, ServoDiagnostics, diagnose, initial_state, observe  # noqa: E402
+from robot_diagnostics import Limits, ServoDiagnostics, diagnose, initial_state, update  # noqa: E402
 from robot_diagnostics.live import BoxChart, Flags, Percent  # noqa: E402
 
 
@@ -63,7 +63,7 @@ try:
         reading = servo.read()
         now = reading.header.stamp
         start = now if start is None else start
-        dx_state = observe(spec, dx_state, reading, now)
+        dx_state = update(spec, dx_state, reading, now)
         if last_tick is None or now - last_tick >= 1.0 - 1e-9:
             records = diagnose(spec, dx_state, now, path="rack.j1")
             ticks.append((now - start, float(reading.voltage[0]), records))

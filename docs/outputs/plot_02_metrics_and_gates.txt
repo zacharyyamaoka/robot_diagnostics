@@ -1,0 +1,11 @@
+t =   10 s  max  48.4 Cel  stock: ok                                     tuned: ok
+t =   20 s  max  55.1 Cel  stock: ok                                     tuned: ok
+t =   30 s  max  59.3 Cel  stock: warn  Temperature.P95AboveWarnLimit    tuned: ok
+t =   40 s  max  62.6 Cel  stock: warn  Temperature.MaxAboveWarnLimit    tuned: ok
+t =   50 s  max  64.4 Cel  stock: warn  Temperature.MaxAboveWarnLimit    tuned: ok
+
+error   bench.j1               Temperature.P95AboveErrorLimit
+ok      bench.j1.heartbeat                                   
+error   bench.j1.temperature   Temperature.P95AboveErrorLimit
+ok      bench.j1.rate                                        
+ok      bench.j1.voltage                                     

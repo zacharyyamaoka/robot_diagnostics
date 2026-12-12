@@ -1,0 +1,4 @@
+temperature   n per producer [500, 0, 0]  merged n  500  value 45.62 Cel
+plan_latency  n per producer [0, 100, 0]  merged n  100  value 0.03202 s
+camera_rate   n per producer [0, 0, 299]  merged n  299  value 30 Hz
+rollup: warn cell.j1 diagnostics: 6 of 7 checks pass; plan_latency warn (PlanLatency.P95AboveWarnLimit)

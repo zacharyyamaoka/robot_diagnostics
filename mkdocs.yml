@@ -22,7 +22,7 @@ nav:
       - how-to/index.md
       - Change thresholds: how-to/change-thresholds.md
       - Extend a spec for your part: how-to/extend-a-spec.md
-      - Write a custom task kind: how-to/custom-task-kind.md
+      - Your own judge, your own metric: how-to/custom-task-kind.md
       - Replay a recording offline: how-to/replay-offline.md
       - "One way to wire it: a like_keras component": how-to/like-keras-component.md
   - Reference:

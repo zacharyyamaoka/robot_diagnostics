@@ -27,16 +27,16 @@ import numpy as np
 from robot_msgs.control import ServoState
 from robot_msgs.std import Header
 
-from robot_diagnostics import ServoDiagnostics, diagnose, initial_state, observe
+from robot_diagnostics import ServoDiagnostics, diagnose, initial_state, update
 
-spec = ServoDiagnostics()          # pure data: named tasks
+spec = ServoDiagnostics()          # pure data: metrics + one gates block
 dx_state = initial_state(spec)     # plain data: keep it in State
-for i in range(500):               # every read: aggregate
+for i in range(500):               # every read: update the metrics
     now = i * 0.02
     reading = ServoState(name=("j1",), position=np.zeros(1), temperature=np.array([40.0 + 0.05 * i]),
                          voltage=np.array([24.0]), fault=np.array([0]), header=Header(stamp=now))
-    dx_state = observe(spec, dx_state, reading, now)
-# when publishing (a 1 Hz tick): the rollup, then one record per task
+    dx_state = update(spec, dx_state, reading, now)
+# when publishing (a 1 Hz tick): compute, the gates judge; the rollup, then one record per metric
 for record in diagnose(spec, dx_state, now, path="bench.j1"):
     print(record.level, record.path, record.code)
 ```

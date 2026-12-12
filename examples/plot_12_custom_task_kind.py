@@ -1,5 +1,5 @@
 """
-08 · Write your own task kind: a heating trend
+12 · Write your own task kind: a heating trend
 ==============================================
 
 A task kind is any frozen dataclass with a ``source`` and three pure methods: ``start() -> state``,
@@ -20,7 +20,7 @@ import numpy as np
 from robot_msgs.control import ServoState
 from robot_msgs.std import Header
 
-from robot_diagnostics import Limits, ServoDiagnostics, diagnose, initial_state, judge, observe
+from robot_diagnostics import Limits, ServoDiagnostics, diagnose, initial_state, judge, update
 from robot_diagnostics.live import Judged
 
 
@@ -70,7 +70,7 @@ for i in range(int(180 * 50)):
     temperature = 50.0 + max(0.0, now - 60.0) * 4.0 / 60.0
     reading = ServoState(name=("j1",), position=np.zeros(1), temperature=np.array([temperature]), voltage=np.array([24.0]),
                          fault=np.array([0]), header=Header(stamp=now))
-    dx_state = observe(spec, dx_state, reading, now)
+    dx_state = update(spec, dx_state, reading, now)
     if last_tick is None or now - last_tick >= 5.0:  # every 5 s here, to keep the print short
         records = {r.path.rsplit(".", 1)[-1]: r for r in diagnose(spec, dx_state, now, path="bench.j1")}
         ticks.append((now, temperature, records))

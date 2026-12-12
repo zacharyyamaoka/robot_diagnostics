@@ -34,7 +34,7 @@ for = "the component the examples keep dx_state in (dev and docs only; the libra
 name = "robot-metrics"
 url = "https://github.com/zacharyyamaoka/robot_metrics"
 kind = "ours"
-for = "the formulas the offline servo checks share (the analysis extra)"
+for = "the live metrics (robot_metrics.stats, a runtime dependency since 0.3.0) and the formulas the offline servo checks share"
 
 [[built_on]]
 name = "sim2real"

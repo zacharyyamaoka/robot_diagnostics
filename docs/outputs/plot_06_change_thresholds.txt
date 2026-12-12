@@ -1,4 +1,0 @@
-stock : Limits(warn_low=None, warn_high=60.0, error_low=None, error_high=70.0) Limits(warn_low=None, warn_high=55.0, error_low=None, error_high=65.0)
-hotter: Limits(warn_low=None, warn_high=80.0, error_low=None, error_high=90.0) Limits(warn_low=None, warn_high=None, error_low=None, error_high=None)
-stock  rollup warn  | temperature warn  Temperature.MaxAboveWarnLimit
-hotter rollup ok    | temperature ok    

@@ -1,5 +1,5 @@
 """
-10 · This computer, as a part
+14 · This computer, as a part
 =============================
 
 ``ComputerDiagnostics`` reads a robot_msgs ``Metrics`` carrying ``cpu_percent``, ``memory_percent``,
@@ -16,7 +16,7 @@ import time
 import matplotlib.pyplot as plt
 from robot_msgs.std import Header, Metrics
 
-from robot_diagnostics import ComputerDiagnostics, diagnose, initial_state, observe
+from robot_diagnostics import ComputerDiagnostics, diagnose, initial_state, update
 
 
 def cpu_times():
@@ -74,7 +74,7 @@ dx_state, previous, history = initial_state(spec), cpu_times(), []
 for _ in range(8):
     time.sleep(0.25)
     reading, previous = sample(previous)
-    dx_state = observe(spec, dx_state, reading, reading.header.stamp)
+    dx_state = update(spec, dx_state, reading, reading.header.stamp)
     history.append(reading.as_dict())
 
 records = diagnose(spec, dx_state, time.time(), path="host")

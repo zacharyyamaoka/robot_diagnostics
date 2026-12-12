@@ -2,9 +2,13 @@
 
 A servo is read 50 to 1000 times a second; nobody reads its diagnostics more than once a second. So the work splits in two:
 
-| | `observe` (every read) | `diagnose` (every publish, ~1 Hz) |
+Since 0.3.0 ([PEP 0004](../peps/0004-metrics-then-gates.md)) the two halves have Zach's names: **update** the metrics anywhere
+(`update` a whole reading, `update_metric` one value), then **compute** and let the **gates judge** when you publish. A
+"task" below, in the history, is a metric plus its gates; `observe` / `record` are `update` / `update_metric`.
+
+| | `update` (every read) | `diagnose` (every publish, ~1 Hz) |
 |---|---|---|
-| does | folds the reading into each task's running sums | merges the sums, computes the statistics, judges the thresholds, builds records |
+| does | folds the reading into each metric's running sums | merges the sums, computes the statistics, the gates judge them, builds records |
 | costs | ~6 µs for a ServoState with the standard servo spec (`tests/test_live.py` holds it under 100 µs) | ~0.3 ms for the same spec |
 | reads | one field per task (`temperature`, `header.stamp`) | `dx_state` only |
 | writes | a new `dx_state` | nothing: it returns records |
@@ -21,9 +25,9 @@ the component. then you can always basically compute it live each time." (same n
 
 - **The state is the component's.** `dx_state` is plain data (dicts, lists, numbers, strings), so it sits in a like_keras
   component's `State` beside everything else the part carries, and `get_state` / `set_state` move it with no special case: a
-  twin's diagnostics continue on the real part, a live replace keeps its windows (example 11).
+  twin's diagnostics continue on the real part, a live replace keeps its windows (example 15).
 - **The same code runs live and offline.** `replay(spec, recording)` is `observe` and `diagnose` in a loop; it gives the
-  verdicts the component published, word for word (example 09). A changed spec re-judges an old recording.
+  verdicts the component published, word for word (example 13). A changed spec re-judges an old recording.
 - **Nothing hides.** No task object holds a lock or a queue; a test builds a state, calls a function and reads the answer.
 - **It costs nothing to be pure here.** `observe` returns a new top-level dict and a new list per touched task, sharing
   everything else; the per-read cost above includes that copy.
@@ -88,5 +92,5 @@ Three of diagnostic_updater's controls, kept pure:
 | several `Updater`s, each on its own period | one spec, `Task.tick` names each task's group; `diagnose(..., tick="fast")` judges one group, its rollup over that group |
 | `FunctionDiagnosticTask(name, fn)` | `Check(fn=module_level_function)`, `fn(window)` -> a number against `limits`, a level tuple, a bool or a `Judged` |
 
-Examples: [02 record from anywhere](../gallery/plot_02_record_from_anywhere.md), [03 several ticks](../gallery/plot_03_several_ticks.md),
-[04 a function check](../gallery/plot_04_function_check.md).
+Examples: [02 record from anywhere](../gallery/plot_06_record_from_anywhere.md), [03 several ticks](../gallery/plot_07_several_ticks.md),
+[04 a function check](../gallery/plot_08_function_check.md).
